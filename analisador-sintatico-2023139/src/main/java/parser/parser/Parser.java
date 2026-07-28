@@ -5,7 +5,7 @@ import parser.ast.ASTNodeKind;
 import parser.lexer.Token;
 import parser.lexer.TokenSource;
 import parser.lexer.TokenType;
-import parser.scope.ScopeTable;
+import parser.scope.TabelaEscopos;
 import parser.scope.Symbol;
 import parser.scope.SymbolKind;
 
@@ -14,703 +14,703 @@ import java.util.Arrays;
 import java.util.List;
 
 public class Parser {
-    private static final int MAX_ERRORS = 256;
+    private static final int ERROS_MAXIMOS = 256;
 
     private final TokenSource lexer;
-    private final ScopeTable scopes = new ScopeTable();
-    private final List<ParserError> errors = new ArrayList<>();
-    private Token current;
-    private Token next;
-    private String currentClassName;
+    private final TabelaEscopos escopos = new TabelaEscopos();
+    private final List<ErroParser> erros = new ArrayList<>();
+    private Token atual;
+    private Token proximo;
+    private String nomeClasseAtual;
 
     public Parser(TokenSource lexer) {
         this.lexer = lexer;
-        scopes.init();
-        current = lexer.nextToken();
-        next = lexer.nextToken();
+        escopos.init();
+        atual = lexer.proximoToken();
+        proximo = lexer.proximoToken();
     }
 
-    public ScopeTable getScopeTable() {
-        return scopes;
+    public TabelaEscopos obterTabelaEscopos() {
+        return escopos;
     }
 
-    public List<ParserError> getErrors() {
-        return errors;
+    public List<ErroParser> obterErros() {
+        return erros;
     }
 
-    public ASTNode parseProgram() {
-        ASTNode root = new ASTNode(ASTNodeKind.PROGRAM, "programa", 1, 1);
-        if (match(TokenType.PACKAGE)) root.add(parsePackageDecl());
-        while (check(TokenType.IMPORT)) root.add(parseImportDecl());
-        while (!check(TokenType.EOF)) {
-            ASTNode type = parseTypeDecl();
-            root.add(type);
-            if (type.kind == ASTNodeKind.ERROR) synchronize();
+    public ASTNode analisarPrograma() {
+        ASTNode raiz = new ASTNode(ASTNodeKind.PROGRAM, "programa", 1, 1);
+        if (combinar(TokenType.PACKAGE)) raiz.adicionar(analisarDeclaracaoPacote());
+        while (verificar(TokenType.IMPORT)) raiz.adicionar(analisarDeclaracaoImport());
+        while (!verificar(TokenType.EOF)) {
+            ASTNode tipo = analisarDeclaracaoTipo();
+            raiz.adicionar(tipo);
+            if (tipo.tipo == ASTNodeKind.ERROR) sincronizar();
         }
-        return root;
+        return raiz;
     }
 
-    private ASTNode parsePackageDecl() {
-        Token start = previous();
-        String name = parseQualifiedName();
-        expectSemicolon();
-        return new ASTNode(ASTNodeKind.PACKAGE_DECL, name, start.line, start.column);
+    private ASTNode analisarDeclaracaoPacote() {
+        Token inicio = anterior();
+        String nome = analisarNomeQualificado();
+        esperarPontoVirgula();
+        return new ASTNode(ASTNodeKind.PACKAGE_DECL, nome, inicio.linha, inicio.coluna);
     }
 
-    private ASTNode parseImportDecl() {
-        Token start = expect(TokenType.IMPORT, "esperado 'import'");
-        boolean isStatic = match(TokenType.STATIC);
-        String name = parseQualifiedName();
-        if (match(TokenType.DOT)) {
-            if (match(TokenType.STAR)) name += ".*";
-            else error("esperado '*' depois de '.' no import");
+    private ASTNode analisarDeclaracaoImport() {
+        Token inicio = esperar(TokenType.IMPORT, "esperado 'import'");
+        boolean isStatic = combinar(TokenType.STATIC);
+        String nome = analisarNomeQualificado();
+        if (combinar(TokenType.DOT)) {
+            if (combinar(TokenType.STAR)) nome += ".*";
+            else erro("esperado '*' depois de '.' no import");
         }
-        expectSemicolon();
-        return new ASTNode(ASTNodeKind.IMPORT_DECL, (isStatic ? "static " : "") + name, start.line, start.column);
+        esperarPontoVirgula();
+        return new ASTNode(ASTNodeKind.IMPORT_DECL, (isStatic ? "static " : "") + nome, inicio.linha, inicio.coluna);
     }
 
-    private ASTNode parseTypeDecl() {
-        ASTNode modifiers = parseModifiers();
-        if (check(TokenType.CLASS)) return parseClassDecl(modifiers);
-        if (check(TokenType.INTERFACE)) return parseInterfaceDecl(modifiers);
-        if (check(TokenType.ENUM)) return parseEnumDecl(modifiers);
-        if (check(TokenType.RECORD)) return parseRecordDecl(modifiers);
-        Token bad = current;
-        error("declaração de tipo esperada");
-        advance();
-        return new ASTNode(ASTNodeKind.ERROR, bad.lexeme, bad.line, bad.column);
+    private ASTNode analisarDeclaracaoTipo() {
+        ASTNode modificadores = analisarModificadores();
+        if (verificar(TokenType.CLASS)) return analisarDeclaracaoClasse(modificadores);
+        if (verificar(TokenType.INTERFACE)) return analisarDeclaracaoInterface(modificadores);
+        if (verificar(TokenType.ENUM)) return analisarDeclaracaoEnum(modificadores);
+        if (verificar(TokenType.RECORD)) return analisarDeclaracaoRecord(modificadores);
+        Token invalido = atual;
+        erro("declaração de tipo esperada");
+        avancar();
+        return new ASTNode(ASTNodeKind.ERROR, invalido.lexema, invalido.linha, invalido.coluna);
     }
 
-    private ASTNode parseModifiers() {
-        ASTNode node = new ASTNode(ASTNodeKind.MODIFIER_LIST);
-        while (isModifier(current.type) || check(TokenType.AT)) {
-            Token t = current;
-            if (match(TokenType.AT)) {
-                String annotation = "@" + expectIdentifier("identificador da anotação esperado").lexeme;
-                node.add(new ASTNode(ASTNodeKind.MODIFIER, annotation, t.line, t.column));
-                if (match(TokenType.LPAREN)) skipBalanced(TokenType.LPAREN, TokenType.RPAREN);
+    private ASTNode analisarModificadores() {
+        ASTNode no = new ASTNode(ASTNodeKind.MODIFIER_LIST);
+        while (ehModificador(atual.tipo) || verificar(TokenType.AT)) {
+            Token t = atual;
+            if (combinar(TokenType.AT)) {
+                String anotacao = "@" + esperarIdentificador("identificador da anotação esperado").lexema;
+                no.adicionar(new ASTNode(ASTNodeKind.MODIFIER, anotacao, t.linha, t.coluna));
+                if (combinar(TokenType.LPAREN)) ignorarBalanceado(TokenType.LPAREN, TokenType.RPAREN);
             } else {
-                advance();
-                node.add(new ASTNode(ASTNodeKind.MODIFIER, t.lexeme, t.line, t.column));
+                avancar();
+                no.adicionar(new ASTNode(ASTNodeKind.MODIFIER, t.lexema, t.linha, t.coluna));
             }
         }
-        return node;
+        return no;
     }
 
-    private ASTNode parseClassDecl(ASTNode modifiers) {
-        Token start = expect(TokenType.CLASS, "esperado 'class'");
-        Token name = expectIdentifier("identificador da classe esperado");
-        insertSymbol(new Symbol(name.lexeme, SymbolKind.CLASS, "-", name.line, name.column), modifiers);
-        ASTNode node = new ASTNode(ASTNodeKind.CLASS_DECL, name.lexeme, start.line, start.column).add(modifiers);
-        String previousClass = currentClassName;
-        currentClassName = name.lexeme;
-        parseTypeParamsIfAny(node);
-        if (match(TokenType.EXTENDS)) node.add(new ASTNode(ASTNodeKind.TYPE_SPECIFIER, parseTypeName(), current.line, current.column));
-        if (match(TokenType.IMPLEMENTS)) parseTypeList(node);
-        scopes.enterScope(name.lexeme);
-        parseClassBody(node);
-        scopes.exitScope();
-        currentClassName = previousClass;
-        return node;
+    private ASTNode analisarDeclaracaoClasse(ASTNode modificadores) {
+        Token inicio = esperar(TokenType.CLASS, "esperado 'class'");
+        Token nome = esperarIdentificador("identificador da classe esperado");
+        inserirSimbolo(new Symbol(nome.lexema, SymbolKind.CLASS, "-", nome.linha, nome.coluna), modificadores);
+        ASTNode no = new ASTNode(ASTNodeKind.CLASS_DECL, nome.lexema, inicio.linha, inicio.coluna).adicionar(modificadores);
+        String classeAnterior = nomeClasseAtual;
+        nomeClasseAtual = nome.lexema;
+        analisarParametrosTipoSeExistir(no);
+        if (combinar(TokenType.EXTENDS)) no.adicionar(new ASTNode(ASTNodeKind.TYPE_SPECIFIER, analisarNomeTipo(), atual.linha, atual.coluna));
+        if (combinar(TokenType.IMPLEMENTS)) analisarListaTipos(no);
+        escopos.entrarEscopo(nome.lexema);
+        analisarCorpoClasse(no);
+        escopos.sairEscopo();
+        nomeClasseAtual = classeAnterior;
+        return no;
     }
 
-    private ASTNode parseInterfaceDecl(ASTNode modifiers) {
-        Token start = expect(TokenType.INTERFACE, "esperado 'interface'");
-        Token name = expectIdentifier("identificador da interface esperado");
-        insertSymbol(new Symbol(name.lexeme, SymbolKind.INTERFACE, "-", name.line, name.column), modifiers);
-        ASTNode node = new ASTNode(ASTNodeKind.INTERFACE_DECL, name.lexeme, start.line, start.column).add(modifiers);
-        parseTypeParamsIfAny(node);
-        if (match(TokenType.EXTENDS)) parseTypeList(node);
-        scopes.enterScope(name.lexeme);
-        parseClassBody(node);
-        scopes.exitScope();
-        return node;
+    private ASTNode analisarDeclaracaoInterface(ASTNode modificadores) {
+        Token inicio = esperar(TokenType.INTERFACE, "esperado 'interface'");
+        Token nome = esperarIdentificador("identificador da interface esperado");
+        inserirSimbolo(new Symbol(nome.lexema, SymbolKind.INTERFACE, "-", nome.linha, nome.coluna), modificadores);
+        ASTNode no = new ASTNode(ASTNodeKind.INTERFACE_DECL, nome.lexema, inicio.linha, inicio.coluna).adicionar(modificadores);
+        analisarParametrosTipoSeExistir(no);
+        if (combinar(TokenType.EXTENDS)) analisarListaTipos(no);
+        escopos.entrarEscopo(nome.lexema);
+        analisarCorpoClasse(no);
+        escopos.sairEscopo();
+        return no;
     }
 
-    private ASTNode parseEnumDecl(ASTNode modifiers) {
-        Token start = expect(TokenType.ENUM, "esperado 'enum'");
-        Token name = expectIdentifier("identificador do enum esperado");
-        insertSymbol(new Symbol(name.lexeme, SymbolKind.CLASS, "-", name.line, name.column), modifiers);
-        ASTNode node = new ASTNode(ASTNodeKind.ENUM_DECL, name.lexeme, start.line, start.column).add(modifiers);
-        if (match(TokenType.IMPLEMENTS)) parseTypeList(node);
-        scopes.enterScope(name.lexeme);
-        expect(TokenType.LBRACE, "esperado '{'");
-        while (!checkAny(TokenType.RBRACE, TokenType.EOF, TokenType.SEMICOLON)) {
-            Token c = expectIdentifier("constante de enum esperada");
-            Symbol s = new Symbol(c.lexeme, SymbolKind.ENUM_CONST, name.lexeme, c.line, c.column);
-            insertSymbol(s, null);
-            node.add(new ASTNode(ASTNodeKind.IDENTIFIER, c.lexeme, c.line, c.column));
-            if (match(TokenType.LPAREN)) skipBalanced(TokenType.LPAREN, TokenType.RPAREN);
-            if (check(TokenType.LBRACE)) skipBalanced(TokenType.LBRACE, TokenType.RBRACE);
-            if (!match(TokenType.COMMA)) break;
+    private ASTNode analisarDeclaracaoEnum(ASTNode modificadores) {
+        Token inicio = esperar(TokenType.ENUM, "esperado 'enum'");
+        Token nome = esperarIdentificador("identificador do enum esperado");
+        inserirSimbolo(new Symbol(nome.lexema, SymbolKind.CLASS, "-", nome.linha, nome.coluna), modificadores);
+        ASTNode no = new ASTNode(ASTNodeKind.ENUM_DECL, nome.lexema, inicio.linha, inicio.coluna).adicionar(modificadores);
+        if (combinar(TokenType.IMPLEMENTS)) analisarListaTipos(no);
+        escopos.entrarEscopo(nome.lexema);
+        esperar(TokenType.LBRACE, "esperado '{'");
+        while (!verificarQualquer(TokenType.RBRACE, TokenType.EOF, TokenType.SEMICOLON)) {
+            Token c = esperarIdentificador("constante de enum esperada");
+            Symbol s = new Symbol(c.lexema, SymbolKind.ENUM_CONST, nome.lexema, c.linha, c.coluna);
+            inserirSimbolo(s, null);
+            no.adicionar(new ASTNode(ASTNodeKind.IDENTIFIER, c.lexema, c.linha, c.coluna));
+            if (combinar(TokenType.LPAREN)) ignorarBalanceado(TokenType.LPAREN, TokenType.RPAREN);
+            if (verificar(TokenType.LBRACE)) ignorarBalanceado(TokenType.LBRACE, TokenType.RBRACE);
+            if (!combinar(TokenType.COMMA)) break;
         }
-        if (match(TokenType.SEMICOLON)) {
-            while (!checkAny(TokenType.RBRACE, TokenType.EOF)) node.add(parseClassMember());
+        if (combinar(TokenType.SEMICOLON)) {
+            while (!verificarQualquer(TokenType.RBRACE, TokenType.EOF)) no.adicionar(analisarMembroClasse());
         }
-        expect(TokenType.RBRACE, "esperado '}'");
-        scopes.exitScope();
-        return node;
+        esperar(TokenType.RBRACE, "esperado '}'");
+        escopos.sairEscopo();
+        return no;
     }
 
-    private ASTNode parseRecordDecl(ASTNode modifiers) {
-        Token start = expect(TokenType.RECORD, "esperado 'record'");
-        Token name = expectIdentifier("identificador do record esperado");
-        insertSymbol(new Symbol(name.lexeme, SymbolKind.CLASS, "-", name.line, name.column), modifiers);
-        ASTNode node = new ASTNode(ASTNodeKind.RECORD_DECL, name.lexeme, start.line, start.column).add(modifiers);
-        scopes.enterScope(name.lexeme);
-        if (match(TokenType.LPAREN) && !check(TokenType.RPAREN)) {
-            node.add(parseParamList(TokenType.RPAREN));
-            expect(TokenType.RPAREN, "esperado ')'");
+    private ASTNode analisarDeclaracaoRecord(ASTNode modificadores) {
+        Token inicio = esperar(TokenType.RECORD, "esperado 'record'");
+        Token nome = esperarIdentificador("identificador do record esperado");
+        inserirSimbolo(new Symbol(nome.lexema, SymbolKind.CLASS, "-", nome.linha, nome.coluna), modificadores);
+        ASTNode no = new ASTNode(ASTNodeKind.RECORD_DECL, nome.lexema, inicio.linha, inicio.coluna).adicionar(modificadores);
+        escopos.entrarEscopo(nome.lexema);
+        if (combinar(TokenType.LPAREN) && !verificar(TokenType.RPAREN)) {
+            no.adicionar(analisarListaParametros(TokenType.RPAREN));
+            esperar(TokenType.RPAREN, "esperado ')'");
         } else {
-            expect(TokenType.RPAREN, "esperado ')'");
+            esperar(TokenType.RPAREN, "esperado ')'");
         }
-        if (match(TokenType.IMPLEMENTS)) parseTypeList(node);
-        parseClassBody(node);
-        scopes.exitScope();
-        return node;
+        if (combinar(TokenType.IMPLEMENTS)) analisarListaTipos(no);
+        analisarCorpoClasse(no);
+        escopos.sairEscopo();
+        return no;
     }
 
-    private void parseClassBody(ASTNode node) {
-        expect(TokenType.LBRACE, "esperado '{'");
-        while (!checkAny(TokenType.RBRACE, TokenType.EOF)) {
-            if (match(TokenType.SEMICOLON)) continue;
-            node.add(parseClassMember());
+    private void analisarCorpoClasse(ASTNode no) {
+        esperar(TokenType.LBRACE, "esperado '{'");
+        while (!verificarQualquer(TokenType.RBRACE, TokenType.EOF)) {
+            if (combinar(TokenType.SEMICOLON)) continue;
+            no.adicionar(analisarMembroClasse());
         }
-        expect(TokenType.RBRACE, "esperado '}'");
+        esperar(TokenType.RBRACE, "esperado '}'");
     }
 
-    private ASTNode parseClassMember() {
-        ASTNode modifiers = parseModifiers();
-        if (check(TokenType.CLASS) || check(TokenType.INTERFACE) || check(TokenType.ENUM) || check(TokenType.RECORD)) {
-            ASTNode nested = parseTypeDecl();
-            nested.add(modifiers);
-            return nested;
+    private ASTNode analisarMembroClasse() {
+        ASTNode modificadores = analisarModificadores();
+        if (verificar(TokenType.CLASS) || verificar(TokenType.INTERFACE) || verificar(TokenType.ENUM) || verificar(TokenType.RECORD)) {
+            ASTNode aninhado = analisarDeclaracaoTipo();
+            aninhado.adicionar(modificadores);
+            return aninhado;
         }
-        if (check(TokenType.LBRACE)) return parseBlock(false, "(static)");
+        if (verificar(TokenType.LBRACE)) return analisarBloco(false, "(static)");
 
-        Token first = current;
-        List<String> typeParams = parseTypeParamsRaw();
-        if (check(TokenType.IDENTIFIER) && current.lexeme.equals(currentClassName) && next.type == TokenType.LPAREN) {
-            return parseConstructorDecl(modifiers, typeParams);
+        Token primeiro = atual;
+        List<String> parametrosTipo = analisarParametrosTipoBruto();
+        if (verificar(TokenType.IDENTIFIER) && atual.lexema.equals(nomeClasseAtual) && proximo.tipo == TokenType.LPAREN) {
+            return analisarDeclaracaoConstrutor(modificadores, parametrosTipo);
         }
 
-        String typeName;
-        if (match(TokenType.VOID)) typeName = "void";
-        else typeName = parseTypeName();
+        String nomeTipo;
+        if (combinar(TokenType.VOID)) nomeTipo = "void";
+        else nomeTipo = analisarNomeTipo();
 
-        Token name = expectIdentifier("identificador de membro esperado");
-        if (check(TokenType.LPAREN)) return parseMethodDecl(modifiers, typeParams, typeName, name);
-        return parseFieldDecl(modifiers, typeName, name, first);
+        Token nome = esperarIdentificador("identificador de membro esperado");
+        if (verificar(TokenType.LPAREN)) return analisarDeclaracaoMetodo(modificadores, parametrosTipo, nomeTipo, nome);
+        return analisarDeclaracaoCampo(modificadores, nomeTipo, nome, primeiro);
     }
 
-    private ASTNode parseFieldDecl(ASTNode modifiers, String typeName, Token firstName, Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.FIELD_DECL, typeName, start.line, start.column).add(modifiers);
-        parseDeclaratorList(node, typeName, firstName, SymbolKind.FIELD);
-        expectSemicolon();
-        return node;
+    private ASTNode analisarDeclaracaoCampo(ASTNode modificadores, String nomeTipo, Token primeiroNome, Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.FIELD_DECL, nomeTipo, inicio.linha, inicio.coluna).adicionar(modificadores);
+        analisarListaDeclaradores(no, nomeTipo, primeiroNome, SymbolKind.FIELD);
+        esperarPontoVirgula();
+        return no;
     }
 
-    private ASTNode parseMethodDecl(ASTNode modifiers, List<String> typeParams, String typeName, Token name) {
-        Symbol symbol = new Symbol(name.lexeme, SymbolKind.METHOD, typeName, name.line, name.column);
-        insertSymbol(symbol, modifiers);
-        ASTNode node = new ASTNode(ASTNodeKind.METHOD_DECL, name.lexeme, name.line, name.column).add(modifiers);
-        node.add(new ASTNode(ASTNodeKind.TYPE_SPECIFIER, typeName, name.line, name.column));
-        scopes.enterScope(name.lexeme);
-        ASTNode params = parseParametersAndThrows(symbol);
-        node.add(params);
-        if (check(TokenType.LBRACE)) node.add(parseBlock(false, null));
-        else expectSemicolon();
-        scopes.exitScope();
-        return node;
+    private ASTNode analisarDeclaracaoMetodo(ASTNode modificadores, List<String> parametrosTipo, String nomeTipo, Token nome) {
+        Symbol simbolo = new Symbol(nome.lexema, SymbolKind.METHOD, nomeTipo, nome.linha, nome.coluna);
+        inserirSimbolo(simbolo, modificadores);
+        ASTNode no = new ASTNode(ASTNodeKind.METHOD_DECL, nome.lexema, nome.linha, nome.coluna).adicionar(modificadores);
+        no.adicionar(new ASTNode(ASTNodeKind.TYPE_SPECIFIER, nomeTipo, nome.linha, nome.coluna));
+        escopos.entrarEscopo(nome.lexema);
+        ASTNode parametros = analisarParametrosEThrows(simbolo);
+        no.adicionar(parametros);
+        if (verificar(TokenType.LBRACE)) no.adicionar(analisarBloco(false, null));
+        else esperarPontoVirgula();
+        escopos.sairEscopo();
+        return no;
     }
 
-    private ASTNode parseConstructorDecl(ASTNode modifiers, List<String> typeParams) {
-        Token name = expectIdentifier("identificador do construtor esperado");
-        Symbol symbol = new Symbol(name.lexeme, SymbolKind.CONSTRUCTOR, name.lexeme, name.line, name.column);
-        insertSymbol(symbol, modifiers);
-        ASTNode node = new ASTNode(ASTNodeKind.CONSTRUCTOR_DECL, name.lexeme, name.line, name.column).add(modifiers);
-        scopes.enterScope(name.lexeme);
-        node.add(parseParametersAndThrows(symbol));
-        node.add(parseBlock(false, null));
-        scopes.exitScope();
-        return node;
+    private ASTNode analisarDeclaracaoConstrutor(ASTNode modificadores, List<String> parametrosTipo) {
+        Token nome = esperarIdentificador("identificador do construtor esperado");
+        Symbol simbolo = new Symbol(nome.lexema, SymbolKind.CONSTRUCTOR, nome.lexema, nome.linha, nome.coluna);
+        inserirSimbolo(simbolo, modificadores);
+        ASTNode no = new ASTNode(ASTNodeKind.CONSTRUCTOR_DECL, nome.lexema, nome.linha, nome.coluna).adicionar(modificadores);
+        escopos.entrarEscopo(nome.lexema);
+        no.adicionar(analisarParametrosEThrows(simbolo));
+        no.adicionar(analisarBloco(false, null));
+        escopos.sairEscopo();
+        return no;
     }
 
-    private ASTNode parseParametersAndThrows(Symbol owner) {
-        expect(TokenType.LPAREN, "esperado '('");
-        ASTNode params = new ASTNode(ASTNodeKind.PARAM_LIST);
-        if (!check(TokenType.RPAREN)) params = parseParamList(TokenType.RPAREN);
-        expect(TokenType.RPAREN, "esperado ')'");
-        owner.paramCount = params.children.size();
-        if (match(TokenType.THROWS)) {
+    private ASTNode analisarParametrosEThrows(Symbol dono) {
+        esperar(TokenType.LPAREN, "esperado '('");
+        ASTNode parametros = new ASTNode(ASTNodeKind.PARAM_LIST);
+        if (!verificar(TokenType.RPAREN)) parametros = analisarListaParametros(TokenType.RPAREN);
+        esperar(TokenType.RPAREN, "esperado ')'");
+        dono.quantidadeParametros = parametros.filhos.size();
+        if (combinar(TokenType.THROWS)) {
             do {
-                parseTypeName();
-            } while (match(TokenType.COMMA));
+                analisarNomeTipo();
+            } while (combinar(TokenType.COMMA));
         }
-        return params;
+        return parametros;
     }
 
-    private ASTNode parseParamList(TokenType end) {
-        ASTNode list = new ASTNode(ASTNodeKind.PARAM_LIST);
+    private ASTNode analisarListaParametros(TokenType fim) {
+        ASTNode lista = new ASTNode(ASTNodeKind.PARAM_LIST);
         do {
-            ASTNode modifiers = parseModifiers();
-            String type = parseTypeName();
-            if (match(TokenType.ELLIPSIS)) type += "...";
-            Token name = expectIdentifier("identificador do parâmetro esperado");
-            while (match(TokenType.LBRACKET)) {
-                expect(TokenType.RBRACKET, "esperado ']'");
-                type += "[]";
+            ASTNode modificadores = analisarModificadores();
+            String tipo = analisarNomeTipo();
+            if (combinar(TokenType.ELLIPSIS)) tipo += "...";
+            Token nome = esperarIdentificador("identificador do parâmetro esperado");
+            while (combinar(TokenType.LBRACKET)) {
+                esperar(TokenType.RBRACKET, "esperado ']'");
+                tipo += "[]";
             }
-            Symbol p = new Symbol(name.lexeme, SymbolKind.PARAMETER, type, name.line, name.column);
-            insertSymbol(p, modifiers);
-            list.add(new ASTNode(ASTNodeKind.PARAM, name.lexeme + ": " + type, name.line, name.column).add(modifiers));
-        } while (match(TokenType.COMMA) && !check(end));
-        return list;
+            Symbol simbolo = new Symbol(nome.lexema, SymbolKind.PARAMETER, tipo, nome.linha, nome.coluna);
+            inserirSimbolo(simbolo, modificadores);
+            lista.adicionar(new ASTNode(ASTNodeKind.PARAM, nome.lexema + ": " + tipo, nome.linha, nome.coluna).adicionar(modificadores));
+        } while (combinar(TokenType.COMMA) && !verificar(fim));
+        return lista;
     }
 
-    private ASTNode parseBlock(boolean createScope, String scopeName) {
-        Token start = expect(TokenType.LBRACE, "esperado '{'");
-        if (createScope) scopes.enterScope(scopeName == null ? "(block)" : scopeName);
-        ASTNode node = new ASTNode(ASTNodeKind.BLOCK, null, start.line, start.column);
-        while (!checkAny(TokenType.RBRACE, TokenType.EOF)) node.add(parseBlockItem());
-        expect(TokenType.RBRACE, "esperado '}'");
-        if (createScope) scopes.exitScope();
-        return node;
+    private ASTNode analisarBloco(boolean criarEscopo, String nomeEscopo) {
+        Token inicio = esperar(TokenType.LBRACE, "esperado '{'");
+        if (criarEscopo) escopos.entrarEscopo(nomeEscopo == null ? "(block)" : nomeEscopo);
+        ASTNode no = new ASTNode(ASTNodeKind.BLOCK, null, inicio.linha, inicio.coluna);
+        while (!verificarQualquer(TokenType.RBRACE, TokenType.EOF)) no.adicionar(analisarItemBloco());
+        esperar(TokenType.RBRACE, "esperado '}'");
+        if (criarEscopo) escopos.sairEscopo();
+        return no;
     }
 
-    private ASTNode parseBlockItem() {
-        ASTNode modifiers = parseModifiers();
-        if (isTypeStart(current.type) && looksLikeLocalVar()) return parseLocalVarDecl(modifiers);
-        if (!modifiers.children.isEmpty()) error("modificador sem declaração local");
-        return parseStatement();
+    private ASTNode analisarItemBloco() {
+        ASTNode modificadores = analisarModificadores();
+        if (ehInicioTipo(atual.tipo) && pareceVariavelLocal()) return analisarDeclaracaoVariavelLocal(modificadores);
+        if (!modificadores.filhos.isEmpty()) erro("modificador sem declaração local");
+        return analisarComando();
     }
 
-    private ASTNode parseLocalVarDecl(ASTNode modifiers) {
-        Token start = current;
-        String type = parseTypeName();
-        Token first = expectIdentifier("identificador da variável esperado");
-        ASTNode node = new ASTNode(ASTNodeKind.LOCAL_VAR_DECL, type, start.line, start.column).add(modifiers);
-        parseDeclaratorList(node, type, first, SymbolKind.VARIABLE);
-        expectSemicolon();
-        return node;
+    private ASTNode analisarDeclaracaoVariavelLocal(ASTNode modificadores) {
+        Token inicio = atual;
+        String tipo = analisarNomeTipo();
+        Token primeiro = esperarIdentificador("identificador da variável esperado");
+        ASTNode no = new ASTNode(ASTNodeKind.LOCAL_VAR_DECL, tipo, inicio.linha, inicio.coluna).adicionar(modificadores);
+        analisarListaDeclaradores(no, tipo, primeiro, SymbolKind.VARIABLE);
+        esperarPontoVirgula();
+        return no;
     }
 
-    private void parseDeclaratorList(ASTNode node, String type, Token first, SymbolKind kind) {
-        Token name = first;
+    private void analisarListaDeclaradores(ASTNode no, String tipo, Token primeiro, SymbolKind categoria) {
+        Token nome = primeiro;
         while (true) {
-            String declaredType = type;
-            while (match(TokenType.LBRACKET)) {
-                expect(TokenType.RBRACKET, "esperado ']'");
-                declaredType += "[]";
+            String tipoDeclarado = tipo;
+            while (combinar(TokenType.LBRACKET)) {
+                esperar(TokenType.RBRACKET, "esperado ']'");
+                tipoDeclarado += "[]";
             }
-            String assigned = null;
-            ASTNode decl = new ASTNode(ASTNodeKind.DECLARATOR, name.lexeme, name.line, name.column);
-            if (match(TokenType.ASSIGN)) {
-                ASTNode expr = parseExpression();
-                assigned = literalValue(expr);
-                decl.add(expr);
+            String valorAtribuido = null;
+            ASTNode declarador = new ASTNode(ASTNodeKind.DECLARATOR, nome.lexema, nome.linha, nome.coluna);
+            if (combinar(TokenType.ASSIGN)) {
+                ASTNode expressao = analisarExpressao();
+                valorAtribuido = valorLiteral(expressao);
+                declarador.adicionar(expressao);
             }
-            Symbol s = new Symbol(name.lexeme, kind, declaredType, name.line, name.column);
-            s.assignedValue = assigned;
-            insertSymbol(s, null);
-            node.add(decl);
-            if (!match(TokenType.COMMA)) break;
-            name = expectIdentifier("identificador esperado depois de ','");
+            Symbol simbolo = new Symbol(nome.lexema, categoria, tipoDeclarado, nome.linha, nome.coluna);
+            simbolo.valorAtribuido = valorAtribuido;
+            inserirSimbolo(simbolo, null);
+            no.adicionar(declarador);
+            if (!combinar(TokenType.COMMA)) break;
+            nome = esperarIdentificador("identificador esperado depois de ','");
         }
     }
 
-    private ASTNode parseStatement() {
-        if (check(TokenType.LBRACE)) return parseBlock(true, "(block)");
-        if (match(TokenType.IF)) return parseIf(previous());
-        if (match(TokenType.WHILE)) return parseWhile(previous());
-        if (match(TokenType.FOR)) return parseFor(previous());
-        if (match(TokenType.DO)) return parseDo(previous());
-        if (match(TokenType.SWITCH)) return parseSwitch(previous());
-        if (match(TokenType.RETURN)) return parseReturn(previous());
-        if (match(TokenType.BREAK)) return simpleStatement(ASTNodeKind.BREAK_STMT);
-        if (match(TokenType.CONTINUE)) return simpleStatement(ASTNodeKind.CONTINUE_STMT);
-        if (match(TokenType.THROW)) return parseThrow(previous());
-        if (match(TokenType.TRY)) return parseTry(previous());
-        if (match(TokenType.SEMICOLON)) return new ASTNode(ASTNodeKind.EXPR_STMT);
-        ASTNode expr = parseExpression();
-        expectSemicolon();
-        return new ASTNode(ASTNodeKind.EXPR_STMT).add(expr);
+    private ASTNode analisarComando() {
+        if (verificar(TokenType.LBRACE)) return analisarBloco(true, "(block)");
+        if (combinar(TokenType.IF)) return analisarIf(anterior());
+        if (combinar(TokenType.WHILE)) return analisarWhile(anterior());
+        if (combinar(TokenType.FOR)) return analisarFor(anterior());
+        if (combinar(TokenType.DO)) return analisarDo(anterior());
+        if (combinar(TokenType.SWITCH)) return analisarSwitch(anterior());
+        if (combinar(TokenType.RETURN)) return analisarReturn(anterior());
+        if (combinar(TokenType.BREAK)) return comandoSimples(ASTNodeKind.BREAK_STMT);
+        if (combinar(TokenType.CONTINUE)) return comandoSimples(ASTNodeKind.CONTINUE_STMT);
+        if (combinar(TokenType.THROW)) return analisarThrow(anterior());
+        if (combinar(TokenType.TRY)) return analisarTry(anterior());
+        if (combinar(TokenType.SEMICOLON)) return new ASTNode(ASTNodeKind.EXPR_STMT);
+        ASTNode expressao = analisarExpressao();
+        esperarPontoVirgula();
+        return new ASTNode(ASTNodeKind.EXPR_STMT).adicionar(expressao);
     }
 
-    private ASTNode parseIf(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.IF_STMT, null, start.line, start.column);
-        expect(TokenType.LPAREN, "esperado '('");
-        node.add(parseExpression());
-        expect(TokenType.RPAREN, "esperado ')'");
-        node.add(parseScopedStatement("(if)"));
-        if (match(TokenType.ELSE)) node.add(parseScopedStatement("(else)"));
-        return node;
+    private ASTNode analisarIf(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.IF_STMT, null, inicio.linha, inicio.coluna);
+        esperar(TokenType.LPAREN, "esperado '('");
+        no.adicionar(analisarExpressao());
+        esperar(TokenType.RPAREN, "esperado ')'");
+        no.adicionar(analisarComandoComEscopo("(if)"));
+        if (combinar(TokenType.ELSE)) no.adicionar(analisarComandoComEscopo("(else)"));
+        return no;
     }
 
-    private ASTNode parseWhile(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.WHILE_STMT, null, start.line, start.column);
-        expect(TokenType.LPAREN, "esperado '('");
-        node.add(parseExpression());
-        expect(TokenType.RPAREN, "esperado ')'");
-        node.add(parseScopedStatement("(while)"));
-        return node;
+    private ASTNode analisarWhile(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.WHILE_STMT, null, inicio.linha, inicio.coluna);
+        esperar(TokenType.LPAREN, "esperado '('");
+        no.adicionar(analisarExpressao());
+        esperar(TokenType.RPAREN, "esperado ')'");
+        no.adicionar(analisarComandoComEscopo("(while)"));
+        return no;
     }
 
-    private ASTNode parseFor(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.FOR_STMT, null, start.line, start.column);
-        expect(TokenType.LPAREN, "esperado '('");
-        scopes.enterScope("(for)");
-        ASTNode modifiers = parseModifiers();
-        if (isTypeStart(current.type) && looksLikeLocalVar()) {
-            String type = parseTypeName();
-            Token name = expectIdentifier("identificador esperado no for-each");
-            if (match(TokenType.COLON)) {
-                node = new ASTNode(ASTNodeKind.ENHANCED_FOR_STMT, null, start.line, start.column);
-                insertSymbol(new Symbol(name.lexeme, SymbolKind.VARIABLE, type, name.line, name.column), modifiers);
-                node.add(parseExpression());
-                expect(TokenType.RPAREN, "esperado ')'");
-                node.add(parseStatement());
+    private ASTNode analisarFor(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.FOR_STMT, null, inicio.linha, inicio.coluna);
+        esperar(TokenType.LPAREN, "esperado '('");
+        escopos.entrarEscopo("(for)");
+        ASTNode modificadores = analisarModificadores();
+        if (ehInicioTipo(atual.tipo) && pareceVariavelLocal()) {
+            String tipo = analisarNomeTipo();
+            Token nome = esperarIdentificador("identificador esperado no for-each");
+            if (combinar(TokenType.COLON)) {
+                no = new ASTNode(ASTNodeKind.ENHANCED_FOR_STMT, null, inicio.linha, inicio.coluna);
+                inserirSimbolo(new Symbol(nome.lexema, SymbolKind.VARIABLE, tipo, nome.linha, nome.coluna), modificadores);
+                no.adicionar(analisarExpressao());
+                esperar(TokenType.RPAREN, "esperado ')'");
+                no.adicionar(analisarComando());
             } else {
-                ASTNode init = new ASTNode(ASTNodeKind.LOCAL_VAR_DECL, type, start.line, start.column).add(modifiers);
-                parseDeclaratorList(init, type, name, SymbolKind.VARIABLE);
-                node.add(init);
-                expectSemicolon();
-                if (!check(TokenType.SEMICOLON)) node.add(parseExpression());
-                expectSemicolon();
-                if (!check(TokenType.RPAREN)) node.add(parseExpression());
-                expect(TokenType.RPAREN, "esperado ')'");
-                node.add(parseStatement());
+                ASTNode inicializacao = new ASTNode(ASTNodeKind.LOCAL_VAR_DECL, tipo, inicio.linha, inicio.coluna).adicionar(modificadores);
+                analisarListaDeclaradores(inicializacao, tipo, nome, SymbolKind.VARIABLE);
+                no.adicionar(inicializacao);
+                esperarPontoVirgula();
+                if (!verificar(TokenType.SEMICOLON)) no.adicionar(analisarExpressao());
+                esperarPontoVirgula();
+                if (!verificar(TokenType.RPAREN)) no.adicionar(analisarExpressao());
+                esperar(TokenType.RPAREN, "esperado ')'");
+                no.adicionar(analisarComando());
             }
         } else {
-            if (!check(TokenType.SEMICOLON)) {
-                node.add(parseExpression());
-                expectSemicolon();
-            } else expectSemicolon();
-            if (!check(TokenType.SEMICOLON)) node.add(parseExpression());
-            expectSemicolon();
-            if (!check(TokenType.RPAREN)) node.add(parseExpression());
-            expect(TokenType.RPAREN, "esperado ')'");
-            node.add(parseStatement());
+            if (!verificar(TokenType.SEMICOLON)) {
+                no.adicionar(analisarExpressao());
+                esperarPontoVirgula();
+            } else esperarPontoVirgula();
+            if (!verificar(TokenType.SEMICOLON)) no.adicionar(analisarExpressao());
+            esperarPontoVirgula();
+            if (!verificar(TokenType.RPAREN)) no.adicionar(analisarExpressao());
+            esperar(TokenType.RPAREN, "esperado ')'");
+            no.adicionar(analisarComando());
         }
-        scopes.exitScope();
-        return node;
+        escopos.sairEscopo();
+        return no;
     }
 
-    private ASTNode parseDo(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.DO_WHILE_STMT, null, start.line, start.column);
-        node.add(parseScopedStatement("(do)"));
-        expect(TokenType.WHILE, "esperado 'while'");
-        expect(TokenType.LPAREN, "esperado '('");
-        node.add(parseExpression());
-        expect(TokenType.RPAREN, "esperado ')'");
-        expectSemicolon();
-        return node;
+    private ASTNode analisarDo(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.DO_WHILE_STMT, null, inicio.linha, inicio.coluna);
+        no.adicionar(analisarComandoComEscopo("(do)"));
+        esperar(TokenType.WHILE, "esperado 'while'");
+        esperar(TokenType.LPAREN, "esperado '('");
+        no.adicionar(analisarExpressao());
+        esperar(TokenType.RPAREN, "esperado ')'");
+        esperarPontoVirgula();
+        return no;
     }
 
-    private ASTNode parseSwitch(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.SWITCH_STMT, null, start.line, start.column);
-        expect(TokenType.LPAREN, "esperado '('");
-        node.add(parseExpression());
-        expect(TokenType.RPAREN, "esperado ')'");
-        expect(TokenType.LBRACE, "esperado '{'");
-        while (!checkAny(TokenType.RBRACE, TokenType.EOF)) {
-            if (match(TokenType.CASE) || match(TokenType.DEFAULT)) {
-                Token c = previous();
-                ASTNode item = new ASTNode(c.type == TokenType.CASE ? ASTNodeKind.CASE_STMT : ASTNodeKind.DEFAULT_STMT, null, c.line, c.column);
-                if (c.type == TokenType.CASE) item.add(parseExpression());
-                if (!match(TokenType.COLON)) expect(TokenType.ARROW, "esperado ':' ou '->'");
-                while (!checkAny(TokenType.CASE, TokenType.DEFAULT, TokenType.RBRACE, TokenType.EOF)) item.add(parseBlockItem());
-                node.add(item);
+    private ASTNode analisarSwitch(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.SWITCH_STMT, null, inicio.linha, inicio.coluna);
+        esperar(TokenType.LPAREN, "esperado '('");
+        no.adicionar(analisarExpressao());
+        esperar(TokenType.RPAREN, "esperado ')'");
+        esperar(TokenType.LBRACE, "esperado '{'");
+        while (!verificarQualquer(TokenType.RBRACE, TokenType.EOF)) {
+            if (combinar(TokenType.CASE) || combinar(TokenType.DEFAULT)) {
+                Token c = anterior();
+                ASTNode item = new ASTNode(c.tipo == TokenType.CASE ? ASTNodeKind.CASE_STMT : ASTNodeKind.DEFAULT_STMT, null, c.linha, c.coluna);
+                if (c.tipo == TokenType.CASE) item.adicionar(analisarExpressao());
+                if (!combinar(TokenType.COLON)) esperar(TokenType.ARROW, "esperado ':' ou '->'");
+                while (!verificarQualquer(TokenType.CASE, TokenType.DEFAULT, TokenType.RBRACE, TokenType.EOF)) item.adicionar(analisarItemBloco());
+                no.adicionar(item);
             } else {
-                error("case ou default esperado");
-                advance();
+                erro("case ou default esperado");
+                avancar();
             }
         }
-        expect(TokenType.RBRACE, "esperado '}'");
-        return node;
+        esperar(TokenType.RBRACE, "esperado '}'");
+        return no;
     }
 
-    private ASTNode parseReturn(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.RETURN_STMT, null, start.line, start.column);
-        if (!check(TokenType.SEMICOLON)) node.add(parseExpression());
-        expectSemicolon();
-        return node;
+    private ASTNode analisarReturn(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.RETURN_STMT, null, inicio.linha, inicio.coluna);
+        if (!verificar(TokenType.SEMICOLON)) no.adicionar(analisarExpressao());
+        esperarPontoVirgula();
+        return no;
     }
 
-    private ASTNode parseThrow(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.THROW_STMT, null, start.line, start.column).add(parseExpression());
-        expectSemicolon();
-        return node;
+    private ASTNode analisarThrow(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.THROW_STMT, null, inicio.linha, inicio.coluna).adicionar(analisarExpressao());
+        esperarPontoVirgula();
+        return no;
     }
 
-    private ASTNode parseTry(Token start) {
-        ASTNode node = new ASTNode(ASTNodeKind.TRY_STMT, null, start.line, start.column);
-        if (match(TokenType.LPAREN)) skipBalanced(TokenType.LPAREN, TokenType.RPAREN);
-        node.add(parseBlock(true, "(try)"));
-        while (match(TokenType.CATCH)) {
-            ASTNode c = new ASTNode(ASTNodeKind.CATCH_CLAUSE, null, previous().line, previous().column);
-            expect(TokenType.LPAREN, "esperado '('");
-            parseModifiers();
-            parseTypeName();
-            expectIdentifier("identificador do catch esperado");
-            expect(TokenType.RPAREN, "esperado ')'");
-            c.add(parseBlock(true, "(catch)"));
-            node.add(c);
+    private ASTNode analisarTry(Token inicio) {
+        ASTNode no = new ASTNode(ASTNodeKind.TRY_STMT, null, inicio.linha, inicio.coluna);
+        if (combinar(TokenType.LPAREN)) ignorarBalanceado(TokenType.LPAREN, TokenType.RPAREN);
+        no.adicionar(analisarBloco(true, "(try)"));
+        while (combinar(TokenType.CATCH)) {
+            ASTNode c = new ASTNode(ASTNodeKind.CATCH_CLAUSE, null, anterior().linha, anterior().coluna);
+            esperar(TokenType.LPAREN, "esperado '('");
+            analisarModificadores();
+            analisarNomeTipo();
+            esperarIdentificador("identificador do catch esperado");
+            esperar(TokenType.RPAREN, "esperado ')'");
+            c.adicionar(analisarBloco(true, "(catch)"));
+            no.adicionar(c);
         }
-        if (match(TokenType.FINALLY)) node.add(new ASTNode(ASTNodeKind.FINALLY_CLAUSE).add(parseBlock(true, "(finally)")));
-        return node;
+        if (combinar(TokenType.FINALLY)) no.adicionar(new ASTNode(ASTNodeKind.FINALLY_CLAUSE).adicionar(analisarBloco(true, "(finally)")));
+        return no;
     }
 
-    private ASTNode parseScopedStatement(String name) {
-        scopes.enterScope(name);
-        ASTNode result = check(TokenType.LBRACE) ? parseBlock(false, null) : parseStatement();
-        scopes.exitScope();
-        return result;
+    private ASTNode analisarComandoComEscopo(String nome) {
+        escopos.entrarEscopo(nome);
+        ASTNode resultado = verificar(TokenType.LBRACE) ? analisarBloco(false, null) : analisarComando();
+        escopos.sairEscopo();
+        return resultado;
     }
 
-    private ASTNode simpleStatement(ASTNodeKind kind) {
-        Token start = previous();
-        expectSemicolon();
-        return new ASTNode(kind, null, start.line, start.column);
+    private ASTNode comandoSimples(ASTNodeKind tipo) {
+        Token inicio = anterior();
+        esperarPontoVirgula();
+        return new ASTNode(tipo, null, inicio.linha, inicio.coluna);
     }
 
-    private ASTNode parseExpression() {
-        return parseAssignment();
+    private ASTNode analisarExpressao() {
+        return analisarAtribuicao();
     }
 
-    private ASTNode parseAssignment() {
-        ASTNode left = parseConditional();
-        if (isAssignment(current.type)) {
-            Token op = current;
-            advance();
-            return new ASTNode(ASTNodeKind.ASSIGNMENT_EXPR, op.lexeme, op.line, op.column).add(left).add(parseAssignment());
+    private ASTNode analisarAtribuicao() {
+        ASTNode esquerda = analisarCondicional();
+        if (ehAtribuicao(atual.tipo)) {
+            Token operador = atual;
+            avancar();
+            return new ASTNode(ASTNodeKind.ASSIGNMENT_EXPR, operador.lexema, operador.linha, operador.coluna).adicionar(esquerda).adicionar(analisarAtribuicao());
         }
-        return left;
+        return esquerda;
     }
 
-    private ASTNode parseConditional() {
-        ASTNode expr = parseBinary(1);
-        if (match(TokenType.QUESTION)) {
-            Token q = previous();
-            ASTNode node = new ASTNode(ASTNodeKind.CONDITIONAL_EXPR, "?:", q.line, q.column).add(expr).add(parseExpression());
-            expect(TokenType.COLON, "esperado ':'");
-            node.add(parseConditional());
-            return node;
+    private ASTNode analisarCondicional() {
+        ASTNode expressao = analisarBinaria(1);
+        if (combinar(TokenType.QUESTION)) {
+            Token q = anterior();
+            ASTNode no = new ASTNode(ASTNodeKind.CONDITIONAL_EXPR, "?:", q.linha, q.coluna).adicionar(expressao).adicionar(analisarExpressao());
+            esperar(TokenType.COLON, "esperado ':'");
+            no.adicionar(analisarCondicional());
+            return no;
         }
-        return expr;
+        return expressao;
     }
 
-    private ASTNode parseBinary(int minPrec) {
-        ASTNode left = parseUnary();
-        while (precedence(current.type) >= minPrec) {
-            Token op = current;
-            int prec = precedence(op.type);
-            advance();
-            ASTNode right = parseBinary(prec + 1);
-            ASTNodeKind kind = op.type == TokenType.INSTANCEOF ? ASTNodeKind.INSTANCEOF_EXPR : ASTNodeKind.BINARY_EXPR;
-            left = new ASTNode(kind, op.lexeme, op.line, op.column).add(left).add(right);
+    private ASTNode analisarBinaria(int precMinima) {
+        ASTNode esquerda = analisarUnaria();
+        while (precedencia(atual.tipo) >= precMinima) {
+            Token operador = atual;
+            int prec = precedencia(operador.tipo);
+            avancar();
+            ASTNode direita = analisarBinaria(prec + 1);
+            ASTNodeKind tipo = operador.tipo == TokenType.INSTANCEOF ? ASTNodeKind.INSTANCEOF_EXPR : ASTNodeKind.BINARY_EXPR;
+            esquerda = new ASTNode(tipo, operador.lexema, operador.linha, operador.coluna).adicionar(esquerda).adicionar(direita);
         }
-        return left;
+        return esquerda;
     }
 
-    private ASTNode parseUnary() {
-        if (checkAny(TokenType.NOT, TokenType.TILDE, TokenType.MINUS, TokenType.PLUS, TokenType.PLUS_PLUS, TokenType.MINUS_MINUS)) {
-            Token op = current;
-            advance();
-            return new ASTNode(ASTNodeKind.UNARY_EXPR, op.lexeme, op.line, op.column).add(parseUnary());
+    private ASTNode analisarUnaria() {
+        if (verificarQualquer(TokenType.NOT, TokenType.TILDE, TokenType.MINUS, TokenType.PLUS, TokenType.PLUS_PLUS, TokenType.MINUS_MINUS)) {
+            Token operador = atual;
+            avancar();
+            return new ASTNode(ASTNodeKind.UNARY_EXPR, operador.lexema, operador.linha, operador.coluna).adicionar(analisarUnaria());
         }
-        return parsePostfix();
+        return analisarPosFixo();
     }
 
-    private ASTNode parsePostfix() {
-        ASTNode expr = parsePrimary();
+    private ASTNode analisarPosFixo() {
+        ASTNode expressao = analisarPrimario();
         while (true) {
-            if (match(TokenType.DOT)) {
-                Token name = expectIdentifier("identificador esperado depois de '.'");
-                ASTNode member = new ASTNode(ASTNodeKind.MEMBER_ACCESS, name.lexeme, name.line, name.column).add(expr);
-                if (check(TokenType.LPAREN)) member = finishCall(member, ASTNodeKind.METHOD_CALL);
-                expr = member;
-            } else if (match(TokenType.LPAREN)) {
-                expr = finishCallAfterOpen(expr, ASTNodeKind.CALL_EXPR, previous());
-            } else if (match(TokenType.LBRACKET)) {
-                Token b = previous();
-                expr = new ASTNode(ASTNodeKind.ARRAY_ACCESS, null, b.line, b.column).add(expr).add(parseExpression());
-                expect(TokenType.RBRACKET, "esperado ']'");
-            } else if (match(TokenType.DOUBLE_COLON)) {
-                Token name = expectIdentifier("identificador esperado depois de '::'");
-                expr = new ASTNode(ASTNodeKind.METHOD_REF, name.lexeme, name.line, name.column).add(expr);
-            } else if (match(TokenType.PLUS_PLUS) || match(TokenType.MINUS_MINUS)) {
-                expr = new ASTNode(ASTNodeKind.UNARY_EXPR, previous().lexeme, previous().line, previous().column).add(expr);
+            if (combinar(TokenType.DOT)) {
+                Token nome = esperarIdentificador("identificador esperado depois de '.'");
+                ASTNode membro = new ASTNode(ASTNodeKind.MEMBER_ACCESS, nome.lexema, nome.linha, nome.coluna).adicionar(expressao);
+                if (verificar(TokenType.LPAREN)) membro = finalizarChamada(membro, ASTNodeKind.METHOD_CALL);
+                expressao = membro;
+            } else if (combinar(TokenType.LPAREN)) {
+                expressao = finalizarChamadaAposAbertura(expressao, ASTNodeKind.CALL_EXPR, anterior());
+            } else if (combinar(TokenType.LBRACKET)) {
+                Token b = anterior();
+                expressao = new ASTNode(ASTNodeKind.ARRAY_ACCESS, null, b.linha, b.coluna).adicionar(expressao).adicionar(analisarExpressao());
+                esperar(TokenType.RBRACKET, "esperado ']'");
+            } else if (combinar(TokenType.DOUBLE_COLON)) {
+                Token nome = esperarIdentificador("identificador esperado depois de '::'");
+                expressao = new ASTNode(ASTNodeKind.METHOD_REF, nome.lexema, nome.linha, nome.coluna).adicionar(expressao);
+            } else if (combinar(TokenType.PLUS_PLUS) || combinar(TokenType.MINUS_MINUS)) {
+                expressao = new ASTNode(ASTNodeKind.UNARY_EXPR, anterior().lexema, anterior().linha, anterior().coluna).adicionar(expressao);
             } else {
                 break;
             }
         }
-        return expr;
+        return expressao;
     }
 
-    private ASTNode parsePrimary() {
-        Token t = current;
-        if (match(TokenType.INT_LITERAL) || match(TokenType.LONG_LITERAL) || match(TokenType.FLOAT_LITERAL)
-                || match(TokenType.DOUBLE_LITERAL) || match(TokenType.CHAR_LITERAL) || match(TokenType.STRING_LITERAL)
-                || match(TokenType.TEXT_BLOCK) || match(TokenType.BOOLEAN_LITERAL)) {
-            return new ASTNode(ASTNodeKind.LITERAL, t.lexeme, t.line, t.column);
+    private ASTNode analisarPrimario() {
+        Token t = atual;
+        if (combinar(TokenType.INT_LITERAL) || combinar(TokenType.LONG_LITERAL) || combinar(TokenType.FLOAT_LITERAL)
+                || combinar(TokenType.DOUBLE_LITERAL) || combinar(TokenType.CHAR_LITERAL) || combinar(TokenType.STRING_LITERAL)
+                || combinar(TokenType.TEXT_BLOCK) || combinar(TokenType.BOOLEAN_LITERAL)) {
+            return new ASTNode(ASTNodeKind.LITERAL, t.lexema, t.linha, t.coluna);
         }
-        if (match(TokenType.NULL_LITERAL)) return new ASTNode(ASTNodeKind.NULL_EXPR, "null", t.line, t.column);
-        if (match(TokenType.THIS)) return new ASTNode(ASTNodeKind.THIS_EXPR, "this", t.line, t.column);
-        if (match(TokenType.SUPER)) return new ASTNode(ASTNodeKind.SUPER_EXPR, "super", t.line, t.column);
-        if (match(TokenType.IDENTIFIER)) return new ASTNode(ASTNodeKind.IDENTIFIER, t.lexeme, t.line, t.column);
-        if (match(TokenType.NEW)) return parseNew(t);
-        if (match(TokenType.LPAREN)) {
-            ASTNode expr = parseExpression();
-            expect(TokenType.RPAREN, "esperado ')'");
-            return expr;
+        if (combinar(TokenType.NULL_LITERAL)) return new ASTNode(ASTNodeKind.NULL_EXPR, "null", t.linha, t.coluna);
+        if (combinar(TokenType.THIS)) return new ASTNode(ASTNodeKind.THIS_EXPR, "this", t.linha, t.coluna);
+        if (combinar(TokenType.SUPER)) return new ASTNode(ASTNodeKind.SUPER_EXPR, "super", t.linha, t.coluna);
+        if (combinar(TokenType.IDENTIFIER)) return new ASTNode(ASTNodeKind.IDENTIFIER, t.lexema, t.linha, t.coluna);
+        if (combinar(TokenType.NEW)) return analisarNew(t);
+        if (combinar(TokenType.LPAREN)) {
+            ASTNode expressao = analisarExpressao();
+            esperar(TokenType.RPAREN, "esperado ')'");
+            return expressao;
         }
-        error("expressão esperada");
-        advance();
-        return new ASTNode(ASTNodeKind.ERROR, t.lexeme, t.line, t.column);
+        erro("expressão esperada");
+        avancar();
+        return new ASTNode(ASTNodeKind.ERROR, t.lexema, t.linha, t.coluna);
     }
 
-    private ASTNode parseNew(Token start) {
-        String type = parseTypeName();
-        if (match(TokenType.LPAREN)) {
-            ASTNode node = finishCallAfterOpen(new ASTNode(ASTNodeKind.OBJECT_CREATION, type, start.line, start.column), ASTNodeKind.OBJECT_CREATION, previous());
-            if (check(TokenType.LBRACE)) skipBalanced(TokenType.LBRACE, TokenType.RBRACE);
-            return node;
+    private ASTNode analisarNew(Token inicio) {
+        String tipo = analisarNomeTipo();
+        if (combinar(TokenType.LPAREN)) {
+            ASTNode no = finalizarChamadaAposAbertura(new ASTNode(ASTNodeKind.OBJECT_CREATION, tipo, inicio.linha, inicio.coluna), ASTNodeKind.OBJECT_CREATION, anterior());
+            if (verificar(TokenType.LBRACE)) ignorarBalanceado(TokenType.LBRACE, TokenType.RBRACE);
+            return no;
         }
-        ASTNode node = new ASTNode(ASTNodeKind.ARRAY_CREATION, type, start.line, start.column);
-        while (match(TokenType.LBRACKET)) {
-            if (!check(TokenType.RBRACKET)) node.add(parseExpression());
-            expect(TokenType.RBRACKET, "esperado ']'");
+        ASTNode no = new ASTNode(ASTNodeKind.ARRAY_CREATION, tipo, inicio.linha, inicio.coluna);
+        while (combinar(TokenType.LBRACKET)) {
+            if (!verificar(TokenType.RBRACKET)) no.adicionar(analisarExpressao());
+            esperar(TokenType.RBRACKET, "esperado ']'");
         }
-        if (check(TokenType.LBRACE)) skipBalanced(TokenType.LBRACE, TokenType.RBRACE);
-        return node;
+        if (verificar(TokenType.LBRACE)) ignorarBalanceado(TokenType.LBRACE, TokenType.RBRACE);
+        return no;
     }
 
-    private ASTNode finishCall(ASTNode callee, ASTNodeKind kind) {
-        expect(TokenType.LPAREN, "esperado '('");
-        return finishCallAfterOpen(callee, kind, previous());
+    private ASTNode finalizarChamada(ASTNode alvo, ASTNodeKind tipo) {
+        esperar(TokenType.LPAREN, "esperado '('");
+        return finalizarChamadaAposAbertura(alvo, tipo, anterior());
     }
 
-    private ASTNode finishCallAfterOpen(ASTNode callee, ASTNodeKind kind, Token start) {
-        ASTNode call = new ASTNode(kind, null, start.line, start.column).add(callee);
-        if (!check(TokenType.RPAREN)) {
-            do call.add(parseExpression());
-            while (match(TokenType.COMMA));
+    private ASTNode finalizarChamadaAposAbertura(ASTNode alvo, ASTNodeKind tipo, Token inicio) {
+        ASTNode chamada = new ASTNode(tipo, null, inicio.linha, inicio.coluna).adicionar(alvo);
+        if (!verificar(TokenType.RPAREN)) {
+            do chamada.adicionar(analisarExpressao());
+            while (combinar(TokenType.COMMA));
         }
-        expect(TokenType.RPAREN, "esperado ')'");
-        return call;
+        esperar(TokenType.RPAREN, "esperado ')'");
+        return chamada;
     }
 
-    private String parseTypeName() {
-        Token start = current;
+    private String analisarNomeTipo() {
+        Token inicio = atual;
         StringBuilder sb = new StringBuilder();
-        if (isPrimitive(current.type) || match(TokenType.VOID)) {
+        if (ehPrimitivo(atual.tipo) || combinar(TokenType.VOID)) {
             if (sb.length() == 0) {
-                sb.append(start.lexeme);
-                if (current == start) advance();
+                sb.append(inicio.lexema);
+                if (atual == inicio) avancar();
             }
         } else {
-            Token id = expectIdentifier("tipo esperado");
-            sb.append(id.lexeme);
-            parseTypeArgsText(sb);
-            while (match(TokenType.DOT)) {
-                sb.append('.').append(expectIdentifier("identificador de tipo esperado").lexeme);
-                parseTypeArgsText(sb);
+            Token id = esperarIdentificador("tipo esperado");
+            sb.append(id.lexema);
+            analisarTextoArgumentosTipo(sb);
+            while (combinar(TokenType.DOT)) {
+                sb.append('.').append(esperarIdentificador("identificador de tipo esperado").lexema);
+                analisarTextoArgumentosTipo(sb);
             }
         }
-        while (match(TokenType.LBRACKET)) {
-            expect(TokenType.RBRACKET, "esperado ']'");
+        while (combinar(TokenType.LBRACKET)) {
+            esperar(TokenType.RBRACKET, "esperado ']'");
             sb.append("[]");
         }
         return sb.toString();
     }
 
-    private void parseTypeArgsText(StringBuilder sb) {
-        if (!match(TokenType.LT)) return;
+    private void analisarTextoArgumentosTipo(StringBuilder sb) {
+        if (!combinar(TokenType.LT)) return;
         sb.append('<');
-        int depth = 1;
-        while (depth > 0 && !check(TokenType.EOF)) {
-            Token t = current;
-            if (match(TokenType.LT)) {
-                depth++;
+        int profundidade = 1;
+        while (profundidade > 0 && !verificar(TokenType.EOF)) {
+            Token t = atual;
+            if (combinar(TokenType.LT)) {
+                profundidade++;
                 sb.append('<');
-            } else if (match(TokenType.GT)) {
-                depth--;
+            } else if (combinar(TokenType.GT)) {
+                profundidade--;
                 sb.append('>');
-            } else if (match(TokenType.RSHIFT)) {
-                depth -= 2;
+            } else if (combinar(TokenType.RSHIFT)) {
+                profundidade -= 2;
                 sb.append(">>");
-            } else if (match(TokenType.URSHIFT)) {
-                depth -= 3;
+            } else if (combinar(TokenType.URSHIFT)) {
+                profundidade -= 3;
                 sb.append(">>>");
             } else {
-                advance();
-                sb.append(t.lexeme);
+                avancar();
+                sb.append(t.lexema);
             }
         }
     }
 
-    private String parseQualifiedName() {
-        StringBuilder sb = new StringBuilder(expectIdentifier("identificador esperado").lexeme);
-        while (match(TokenType.DOT)) sb.append('.').append(expectIdentifier("identificador esperado").lexeme);
+    private String analisarNomeQualificado() {
+        StringBuilder sb = new StringBuilder(esperarIdentificador("identificador esperado").lexema);
+        while (combinar(TokenType.DOT)) sb.append('.').append(esperarIdentificador("identificador esperado").lexema);
         return sb.toString();
     }
 
-    private void parseTypeParamsIfAny(ASTNode node) {
-        List<String> params = parseTypeParamsRaw();
-        if (!params.isEmpty()) node.add(new ASTNode(ASTNodeKind.TYPE_ARGS, String.join(", ", params), current.line, current.column));
+    private void analisarParametrosTipoSeExistir(ASTNode no) {
+        List<String> parametros = analisarParametrosTipoBruto();
+        if (!parametros.isEmpty()) no.adicionar(new ASTNode(ASTNodeKind.TYPE_ARGS, String.join(", ", parametros), atual.linha, atual.coluna));
     }
 
-    private List<String> parseTypeParamsRaw() {
-        List<String> params = new ArrayList<>();
-        if (!match(TokenType.LT)) return params;
+    private List<String> analisarParametrosTipoBruto() {
+        List<String> parametros = new ArrayList<>();
+        if (!combinar(TokenType.LT)) return parametros;
         StringBuilder sb = new StringBuilder();
-        int depth = 1;
-        while (depth > 0 && !check(TokenType.EOF)) {
-            Token t = current;
-            if (match(TokenType.LT)) {
-                depth++;
+        int profundidade = 1;
+        while (profundidade > 0 && !verificar(TokenType.EOF)) {
+            Token t = atual;
+            if (combinar(TokenType.LT)) {
+                profundidade++;
                 sb.append('<');
-            } else if (match(TokenType.GT)) {
-                depth--;
-                if (depth > 0) sb.append('>');
-            } else if (depth == 1 && match(TokenType.COMMA)) {
-                params.add(sb.toString().trim());
+            } else if (combinar(TokenType.GT)) {
+                profundidade--;
+                if (profundidade > 0) sb.append('>');
+            } else if (profundidade == 1 && combinar(TokenType.COMMA)) {
+                parametros.add(sb.toString().trim());
                 sb.setLength(0);
             } else {
-                advance();
-                sb.append(t.lexeme).append(' ');
+                avancar();
+                sb.append(t.lexema).append(' ');
             }
         }
-        if (sb.length() > 0) params.add(sb.toString().trim());
-        return params;
+        if (sb.length() > 0) parametros.add(sb.toString().trim());
+        return parametros;
     }
 
-    private void parseTypeList(ASTNode node) {
-        do node.add(new ASTNode(ASTNodeKind.TYPE_SPECIFIER, parseTypeName(), current.line, current.column));
-        while (match(TokenType.COMMA));
+    private void analisarListaTipos(ASTNode no) {
+        do no.adicionar(new ASTNode(ASTNodeKind.TYPE_SPECIFIER, analisarNomeTipo(), atual.linha, atual.coluna));
+        while (combinar(TokenType.COMMA));
     }
 
-    private boolean looksLikeLocalVar() {
-        if (isPrimitive(current.type)) return true;
-        return check(TokenType.IDENTIFIER) && next.type == TokenType.IDENTIFIER;
+    private boolean pareceVariavelLocal() {
+        if (ehPrimitivo(atual.tipo)) return true;
+        return verificar(TokenType.IDENTIFIER) && proximo.tipo == TokenType.IDENTIFIER;
     }
 
-    private void insertSymbol(Symbol symbol, ASTNode modifiers) {
-        if (modifiers != null) {
-            for (ASTNode m : modifiers.children) symbol.modifiers.add(m.value);
+    private void inserirSimbolo(Symbol simbolo, ASTNode modificadores) {
+        if (modificadores != null) {
+            for (ASTNode m : modificadores.filhos) simbolo.modificadores.add(m.valor);
         }
-        if (scopes.insert(symbol) == -1) {
-            error("Redeclaração de '" + symbol.name + "' no escopo '" + scopes.currentScopeName() + "'", symbol.line, symbol.column);
+        if (escopos.inserir(simbolo) == -1) {
+            erro("Redeclaração de '" + simbolo.nome + "' no escopo '" + escopos.nomeEscopoAtual() + "'", simbolo.linha, simbolo.coluna);
         }
     }
 
-    private String literalValue(ASTNode expr) {
-        return expr != null && expr.kind == ASTNodeKind.LITERAL ? expr.value : null;
+    private String valorLiteral(ASTNode expressao) {
+        return expressao != null && expressao.tipo == ASTNodeKind.LITERAL ? expressao.valor : null;
     }
 
-    private int precedence(TokenType type) {
-        switch (type) {
+    private int precedencia(TokenType tipo) {
+        switch (tipo) {
             case OR: return 1;
             case AND: return 2;
             case PIPE: return 3;
@@ -735,112 +735,112 @@ public class Parser {
         }
     }
 
-    private boolean isAssignment(TokenType type) {
+    private boolean ehAtribuicao(TokenType tipo) {
         return Arrays.asList(TokenType.ASSIGN, TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN, TokenType.STAR_ASSIGN,
                 TokenType.SLASH_ASSIGN, TokenType.PERCENT_ASSIGN, TokenType.AMP_ASSIGN, TokenType.PIPE_ASSIGN,
-                TokenType.CARET_ASSIGN, TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN, TokenType.URSHIFT_ASSIGN).contains(type);
+                TokenType.CARET_ASSIGN, TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN, TokenType.URSHIFT_ASSIGN).contains(tipo);
     }
 
-    private boolean isPrimitive(TokenType type) {
+    private boolean ehPrimitivo(TokenType tipo) {
         return Arrays.asList(TokenType.INT, TokenType.FLOAT, TokenType.DOUBLE, TokenType.LONG,
-                TokenType.SHORT, TokenType.CHAR, TokenType.BOOLEAN, TokenType.BYTE).contains(type);
+                TokenType.SHORT, TokenType.CHAR, TokenType.BOOLEAN, TokenType.BYTE).contains(tipo);
     }
 
-    private boolean isTypeStart(TokenType type) {
-        return isPrimitive(type) || type == TokenType.IDENTIFIER;
+    private boolean ehInicioTipo(TokenType tipo) {
+        return ehPrimitivo(tipo) || tipo == TokenType.IDENTIFIER;
     }
 
-    private boolean isModifier(TokenType type) {
+    private boolean ehModificador(TokenType tipo) {
         return Arrays.asList(TokenType.PUBLIC, TokenType.PRIVATE, TokenType.PROTECTED, TokenType.STATIC,
                 TokenType.FINAL, TokenType.ABSTRACT, TokenType.SYNCHRONIZED, TokenType.NATIVE,
                 TokenType.TRANSIENT, TokenType.VOLATILE, TokenType.DEFAULT, TokenType.STRICTFP,
-                TokenType.SEALED).contains(type);
+                TokenType.SEALED).contains(tipo);
     }
 
-    private boolean check(TokenType type) {
-        return current.type == type;
+    private boolean verificar(TokenType tipo) {
+        return atual.tipo == tipo;
     }
 
-    private boolean checkAny(TokenType... types) {
-        for (TokenType type : types) if (check(type)) return true;
+    private boolean verificarQualquer(TokenType... tipos) {
+        for (TokenType tipo : tipos) if (verificar(tipo)) return true;
         return false;
     }
 
-    private boolean match(TokenType type) {
-        if (!check(type)) return false;
-        advance();
+    private boolean combinar(TokenType tipo) {
+        if (!verificar(tipo)) return false;
+        avancar();
         return true;
     }
 
-    private Token expect(TokenType type, String message) {
-        if (check(type)) {
-            Token t = current;
-            advance();
+    private Token esperar(TokenType tipo, String mensagem) {
+        if (verificar(tipo)) {
+            Token t = atual;
+            avancar();
             return t;
         }
-        Token t = current;
-        error(message, t.line, t.column);
-        if (!isSync(t.type)) advance();
+        Token t = atual;
+        erro(mensagem, t.linha, t.coluna);
+        if (!ehSincronizacao(t.tipo)) avancar();
         return t;
     }
 
-    private Token expectIdentifier(String message) {
-        if (check(TokenType.IDENTIFIER)) {
-            Token t = current;
-            advance();
+    private Token esperarIdentificador(String mensagem) {
+        if (verificar(TokenType.IDENTIFIER)) {
+            Token t = atual;
+            avancar();
             return t;
         }
-        return expect(TokenType.IDENTIFIER, message);
+        return esperar(TokenType.IDENTIFIER, mensagem);
     }
 
-    private void expectSemicolon() {
-        if (match(TokenType.SEMICOLON)) return;
-        error("esperado ';'", current.line, current.column);
-        if (!isSync(current.type)) advance();
+    private void esperarPontoVirgula() {
+        if (combinar(TokenType.SEMICOLON)) return;
+        erro("esperado ';'", atual.linha, atual.coluna);
+        if (!ehSincronizacao(atual.tipo)) avancar();
     }
 
-    private Token previous() {
-        return previousToken;
+    private Token anterior() {
+        return tokenAnterior;
     }
 
-    private Token previousToken;
+    private Token tokenAnterior;
 
-    private void advance() {
-        previousToken = current;
-        current = next;
-        next = lexer.nextToken();
+    private void avancar() {
+        tokenAnterior = atual;
+        atual = proximo;
+        proximo = lexer.proximoToken();
     }
 
-    private void skipBalanced(TokenType open, TokenType close) {
-        int depth = 1;
-        while (depth > 0 && !check(TokenType.EOF)) {
-            if (match(open)) depth++;
-            else if (match(close)) depth--;
-            else advance();
+    private void ignorarBalanceado(TokenType abre, TokenType fecha) {
+        int profundidade = 1;
+        while (profundidade > 0 && !verificar(TokenType.EOF)) {
+            if (combinar(abre)) profundidade++;
+            else if (combinar(fecha)) profundidade--;
+            else avancar();
         }
     }
 
-    private void synchronize() {
-        while (!check(TokenType.EOF)) {
-            if (previousToken != null && previousToken.type == TokenType.SEMICOLON) return;
-            if (isSync(current.type)) return;
-            advance();
+    private void sincronizar() {
+        while (!verificar(TokenType.EOF)) {
+            if (tokenAnterior != null && tokenAnterior.tipo == TokenType.SEMICOLON) return;
+            if (ehSincronizacao(atual.tipo)) return;
+            avancar();
         }
     }
 
-    private boolean isSync(TokenType type) {
+    private boolean ehSincronizacao(TokenType tipo) {
         return Arrays.asList(TokenType.SEMICOLON, TokenType.LBRACE, TokenType.RBRACE, TokenType.CLASS,
                 TokenType.INTERFACE, TokenType.ENUM, TokenType.IF, TokenType.WHILE, TokenType.FOR,
                 TokenType.DO, TokenType.RETURN, TokenType.IMPORT, TokenType.PACKAGE, TokenType.PUBLIC,
-                TokenType.PRIVATE, TokenType.PROTECTED, TokenType.EOF).contains(type);
+                TokenType.PRIVATE, TokenType.PROTECTED, TokenType.EOF).contains(tipo);
     }
 
-    private void error(String message) {
-        error(message, current.line, current.column);
+    private void erro(String mensagem) {
+        erro(mensagem, atual.linha, atual.coluna);
     }
 
-    private void error(String message, int line, int column) {
-        if (errors.size() >= MAX_ERRORS) throw new IllegalStateException("limite máximo de erros excedido");
-        errors.add(new ParserError(message, line, column));
+    private void erro(String mensagem, int linha, int coluna) {
+        if (erros.size() >= ERROS_MAXIMOS) throw new IllegalStateException("limite máximo de erros excedido");
+        erros.add(new ErroParser(mensagem, linha, coluna));
     }
 }

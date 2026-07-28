@@ -4,265 +4,265 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class Lexer implements TokenSource {
-    private final String source;
-    private int pos;
-    private int line = 1;
-    private int column = 1;
+    private final String fonte;
+    private int posicao;
+    private int linha = 1;
+    private int coluna = 1;
 
-    private static final Map<String, TokenType> KEYWORDS = new HashMap<>();
+    private static final Map<String, TokenType> PALAVRAS_CHAVE = new HashMap<>();
 
     static {
-        KEYWORDS.put("class", TokenType.CLASS);
-        KEYWORDS.put("interface", TokenType.INTERFACE);
-        KEYWORDS.put("extends", TokenType.EXTENDS);
-        KEYWORDS.put("implements", TokenType.IMPLEMENTS);
-        KEYWORDS.put("new", TokenType.NEW);
-        KEYWORDS.put("this", TokenType.THIS);
-        KEYWORDS.put("super", TokenType.SUPER);
-        KEYWORDS.put("public", TokenType.PUBLIC);
-        KEYWORDS.put("private", TokenType.PRIVATE);
-        KEYWORDS.put("protected", TokenType.PROTECTED);
-        KEYWORDS.put("static", TokenType.STATIC);
-        KEYWORDS.put("final", TokenType.FINAL);
-        KEYWORDS.put("abstract", TokenType.ABSTRACT);
-        KEYWORDS.put("void", TokenType.VOID);
-        KEYWORDS.put("int", TokenType.INT);
-        KEYWORDS.put("float", TokenType.FLOAT);
-        KEYWORDS.put("double", TokenType.DOUBLE);
-        KEYWORDS.put("long", TokenType.LONG);
-        KEYWORDS.put("short", TokenType.SHORT);
-        KEYWORDS.put("char", TokenType.CHAR);
-        KEYWORDS.put("boolean", TokenType.BOOLEAN);
-        KEYWORDS.put("byte", TokenType.BYTE);
-        KEYWORDS.put("if", TokenType.IF);
-        KEYWORDS.put("else", TokenType.ELSE);
-        KEYWORDS.put("while", TokenType.WHILE);
-        KEYWORDS.put("for", TokenType.FOR);
-        KEYWORDS.put("do", TokenType.DO);
-        KEYWORDS.put("return", TokenType.RETURN);
-        KEYWORDS.put("break", TokenType.BREAK);
-        KEYWORDS.put("continue", TokenType.CONTINUE);
-        KEYWORDS.put("switch", TokenType.SWITCH);
-        KEYWORDS.put("case", TokenType.CASE);
-        KEYWORDS.put("default", TokenType.DEFAULT);
-        KEYWORDS.put("try", TokenType.TRY);
-        KEYWORDS.put("catch", TokenType.CATCH);
-        KEYWORDS.put("finally", TokenType.FINALLY);
-        KEYWORDS.put("throw", TokenType.THROW);
-        KEYWORDS.put("throws", TokenType.THROWS);
-        KEYWORDS.put("import", TokenType.IMPORT);
-        KEYWORDS.put("package", TokenType.PACKAGE);
-        KEYWORDS.put("instanceof", TokenType.INSTANCEOF);
-        KEYWORDS.put("null", TokenType.NULL_LITERAL);
-        KEYWORDS.put("true", TokenType.BOOLEAN_LITERAL);
-        KEYWORDS.put("false", TokenType.BOOLEAN_LITERAL);
-        KEYWORDS.put("enum", TokenType.ENUM);
-        KEYWORDS.put("record", TokenType.RECORD);
-        KEYWORDS.put("sealed", TokenType.SEALED);
-        KEYWORDS.put("permits", TokenType.PERMITS);
-        KEYWORDS.put("synchronized", TokenType.SYNCHRONIZED);
-        KEYWORDS.put("native", TokenType.NATIVE);
-        KEYWORDS.put("transient", TokenType.TRANSIENT);
-        KEYWORDS.put("volatile", TokenType.VOLATILE);
-        KEYWORDS.put("strictfp", TokenType.STRICTFP);
+        PALAVRAS_CHAVE.put("class", TokenType.CLASS);
+        PALAVRAS_CHAVE.put("interface", TokenType.INTERFACE);
+        PALAVRAS_CHAVE.put("extends", TokenType.EXTENDS);
+        PALAVRAS_CHAVE.put("implements", TokenType.IMPLEMENTS);
+        PALAVRAS_CHAVE.put("new", TokenType.NEW);
+        PALAVRAS_CHAVE.put("this", TokenType.THIS);
+        PALAVRAS_CHAVE.put("super", TokenType.SUPER);
+        PALAVRAS_CHAVE.put("public", TokenType.PUBLIC);
+        PALAVRAS_CHAVE.put("private", TokenType.PRIVATE);
+        PALAVRAS_CHAVE.put("protected", TokenType.PROTECTED);
+        PALAVRAS_CHAVE.put("static", TokenType.STATIC);
+        PALAVRAS_CHAVE.put("final", TokenType.FINAL);
+        PALAVRAS_CHAVE.put("abstract", TokenType.ABSTRACT);
+        PALAVRAS_CHAVE.put("void", TokenType.VOID);
+        PALAVRAS_CHAVE.put("int", TokenType.INT);
+        PALAVRAS_CHAVE.put("float", TokenType.FLOAT);
+        PALAVRAS_CHAVE.put("double", TokenType.DOUBLE);
+        PALAVRAS_CHAVE.put("long", TokenType.LONG);
+        PALAVRAS_CHAVE.put("short", TokenType.SHORT);
+        PALAVRAS_CHAVE.put("char", TokenType.CHAR);
+        PALAVRAS_CHAVE.put("boolean", TokenType.BOOLEAN);
+        PALAVRAS_CHAVE.put("byte", TokenType.BYTE);
+        PALAVRAS_CHAVE.put("if", TokenType.IF);
+        PALAVRAS_CHAVE.put("else", TokenType.ELSE);
+        PALAVRAS_CHAVE.put("while", TokenType.WHILE);
+        PALAVRAS_CHAVE.put("for", TokenType.FOR);
+        PALAVRAS_CHAVE.put("do", TokenType.DO);
+        PALAVRAS_CHAVE.put("return", TokenType.RETURN);
+        PALAVRAS_CHAVE.put("break", TokenType.BREAK);
+        PALAVRAS_CHAVE.put("continue", TokenType.CONTINUE);
+        PALAVRAS_CHAVE.put("switch", TokenType.SWITCH);
+        PALAVRAS_CHAVE.put("case", TokenType.CASE);
+        PALAVRAS_CHAVE.put("default", TokenType.DEFAULT);
+        PALAVRAS_CHAVE.put("try", TokenType.TRY);
+        PALAVRAS_CHAVE.put("catch", TokenType.CATCH);
+        PALAVRAS_CHAVE.put("finally", TokenType.FINALLY);
+        PALAVRAS_CHAVE.put("throw", TokenType.THROW);
+        PALAVRAS_CHAVE.put("throws", TokenType.THROWS);
+        PALAVRAS_CHAVE.put("import", TokenType.IMPORT);
+        PALAVRAS_CHAVE.put("package", TokenType.PACKAGE);
+        PALAVRAS_CHAVE.put("instanceof", TokenType.INSTANCEOF);
+        PALAVRAS_CHAVE.put("null", TokenType.NULL_LITERAL);
+        PALAVRAS_CHAVE.put("true", TokenType.BOOLEAN_LITERAL);
+        PALAVRAS_CHAVE.put("false", TokenType.BOOLEAN_LITERAL);
+        PALAVRAS_CHAVE.put("enum", TokenType.ENUM);
+        PALAVRAS_CHAVE.put("record", TokenType.RECORD);
+        PALAVRAS_CHAVE.put("sealed", TokenType.SEALED);
+        PALAVRAS_CHAVE.put("permits", TokenType.PERMITS);
+        PALAVRAS_CHAVE.put("synchronized", TokenType.SYNCHRONIZED);
+        PALAVRAS_CHAVE.put("native", TokenType.NATIVE);
+        PALAVRAS_CHAVE.put("transient", TokenType.TRANSIENT);
+        PALAVRAS_CHAVE.put("volatile", TokenType.VOLATILE);
+        PALAVRAS_CHAVE.put("strictfp", TokenType.STRICTFP);
     }
 
-    public Lexer(String source) {
-        this.source = source == null ? "" : source;
+    public Lexer(String fonte) {
+        this.fonte = fonte == null ? "" : fonte;
     }
 
-    public Token nextToken() {
-        skipWhitespaceAndComments();
-        int startLine = line;
-        int startCol = column;
-        if (isAtEnd()) return new Token(TokenType.EOF, "EOF", startLine, startCol);
+    public Token proximoToken() {
+        ignorarEspacosComentarios();
+        int linhaInicio = linha;
+        int colunaInicio = coluna;
+        if (estaNoFim()) return new Token(TokenType.EOF, "EOF", linhaInicio, colunaInicio);
 
-        char c = advance();
-        if (Character.isJavaIdentifierStart(c)) return identifier(c, startLine, startCol);
-        if (Character.isDigit(c)) return number(c, startLine, startCol);
+        char c = avancar();
+        if (Character.isJavaIdentifierStart(c)) return identificador(c, linhaInicio, colunaInicio);
+        if (Character.isDigit(c)) return numero(c, linhaInicio, colunaInicio);
 
         switch (c) {
             case '"':
-                if (match('"') && match('"')) return textBlock(startLine, startCol);
-                return string(startLine, startCol);
-            case '\'': return character(startLine, startCol);
-            case '+': return token(match('+') ? TokenType.PLUS_PLUS : match('=') ? TokenType.PLUS_ASSIGN : TokenType.PLUS, startLine, startCol);
-            case '-': return token(match('-') ? TokenType.MINUS_MINUS : match('>') ? TokenType.ARROW : match('=') ? TokenType.MINUS_ASSIGN : TokenType.MINUS, startLine, startCol);
-            case '*': return token(match('=') ? TokenType.STAR_ASSIGN : TokenType.STAR, startLine, startCol);
-            case '/': return token(match('=') ? TokenType.SLASH_ASSIGN : TokenType.SLASH, startLine, startCol);
-            case '%': return token(match('=') ? TokenType.PERCENT_ASSIGN : TokenType.PERCENT, startLine, startCol);
-            case '=': return token(match('=') ? TokenType.EQ : TokenType.ASSIGN, startLine, startCol);
-            case '!': return token(match('=') ? TokenType.NEQ : TokenType.NOT, startLine, startCol);
-            case '<': return token(match('<') ? (match('=') ? TokenType.LSHIFT_ASSIGN : TokenType.LSHIFT) : match('=') ? TokenType.LEQ : TokenType.LT, startLine, startCol);
+                if (combinar('"') && combinar('"')) return blocoTexto(linhaInicio, colunaInicio);
+                return textoLiteral(linhaInicio, colunaInicio);
+            case '\'': return caractereLiteral(linhaInicio, colunaInicio);
+            case '+': return criarToken(combinar('+') ? TokenType.PLUS_PLUS : combinar('=') ? TokenType.PLUS_ASSIGN : TokenType.PLUS, linhaInicio, colunaInicio);
+            case '-': return criarToken(combinar('-') ? TokenType.MINUS_MINUS : combinar('>') ? TokenType.ARROW : combinar('=') ? TokenType.MINUS_ASSIGN : TokenType.MINUS, linhaInicio, colunaInicio);
+            case '*': return criarToken(combinar('=') ? TokenType.STAR_ASSIGN : TokenType.STAR, linhaInicio, colunaInicio);
+            case '/': return criarToken(combinar('=') ? TokenType.SLASH_ASSIGN : TokenType.SLASH, linhaInicio, colunaInicio);
+            case '%': return criarToken(combinar('=') ? TokenType.PERCENT_ASSIGN : TokenType.PERCENT, linhaInicio, colunaInicio);
+            case '=': return criarToken(combinar('=') ? TokenType.EQ : TokenType.ASSIGN, linhaInicio, colunaInicio);
+            case '!': return criarToken(combinar('=') ? TokenType.NEQ : TokenType.NOT, linhaInicio, colunaInicio);
+            case '<': return criarToken(combinar('<') ? (combinar('=') ? TokenType.LSHIFT_ASSIGN : TokenType.LSHIFT) : combinar('=') ? TokenType.LEQ : TokenType.LT, linhaInicio, colunaInicio);
             case '>':
-                if (match('>')) {
-                    if (match('>')) return token(match('=') ? TokenType.URSHIFT_ASSIGN : TokenType.URSHIFT, startLine, startCol);
-                    return token(match('=') ? TokenType.RSHIFT_ASSIGN : TokenType.RSHIFT, startLine, startCol);
+                if (combinar('>')) {
+                    if (combinar('>')) return criarToken(combinar('=') ? TokenType.URSHIFT_ASSIGN : TokenType.URSHIFT, linhaInicio, colunaInicio);
+                    return criarToken(combinar('=') ? TokenType.RSHIFT_ASSIGN : TokenType.RSHIFT, linhaInicio, colunaInicio);
                 }
-                return token(match('=') ? TokenType.GEQ : TokenType.GT, startLine, startCol);
-            case '&': return token(match('&') ? TokenType.AND : match('=') ? TokenType.AMP_ASSIGN : TokenType.AMP, startLine, startCol);
-            case '|': return token(match('|') ? TokenType.OR : match('=') ? TokenType.PIPE_ASSIGN : TokenType.PIPE, startLine, startCol);
-            case '^': return token(match('=') ? TokenType.CARET_ASSIGN : TokenType.CARET, startLine, startCol);
-            case '~': return token(TokenType.TILDE, startLine, startCol);
+                return criarToken(combinar('=') ? TokenType.GEQ : TokenType.GT, linhaInicio, colunaInicio);
+            case '&': return criarToken(combinar('&') ? TokenType.AND : combinar('=') ? TokenType.AMP_ASSIGN : TokenType.AMP, linhaInicio, colunaInicio);
+            case '|': return criarToken(combinar('|') ? TokenType.OR : combinar('=') ? TokenType.PIPE_ASSIGN : TokenType.PIPE, linhaInicio, colunaInicio);
+            case '^': return criarToken(combinar('=') ? TokenType.CARET_ASSIGN : TokenType.CARET, linhaInicio, colunaInicio);
+            case '~': return criarToken(TokenType.TILDE, linhaInicio, colunaInicio);
             case '.':
-                if (match('.') && match('.')) return token(TokenType.ELLIPSIS, startLine, startCol);
-                return token(TokenType.DOT, startLine, startCol);
-            case ':': return token(match(':') ? TokenType.DOUBLE_COLON : TokenType.COLON, startLine, startCol);
-            case '?': return token(TokenType.QUESTION, startLine, startCol);
-            case '(': return token(TokenType.LPAREN, startLine, startCol);
-            case ')': return token(TokenType.RPAREN, startLine, startCol);
-            case '{': return token(TokenType.LBRACE, startLine, startCol);
-            case '}': return token(TokenType.RBRACE, startLine, startCol);
-            case '[': return token(TokenType.LBRACKET, startLine, startCol);
-            case ']': return token(TokenType.RBRACKET, startLine, startCol);
-            case ';': return token(TokenType.SEMICOLON, startLine, startCol);
-            case ',': return token(TokenType.COMMA, startLine, startCol);
-            case '@': return token(TokenType.AT, startLine, startCol);
-            default: return new Token(TokenType.ERROR, String.valueOf(c), startLine, startCol);
+                if (combinar('.') && combinar('.')) return criarToken(TokenType.ELLIPSIS, linhaInicio, colunaInicio);
+                return criarToken(TokenType.DOT, linhaInicio, colunaInicio);
+            case ':': return criarToken(combinar(':') ? TokenType.DOUBLE_COLON : TokenType.COLON, linhaInicio, colunaInicio);
+            case '?': return criarToken(TokenType.QUESTION, linhaInicio, colunaInicio);
+            case '(': return criarToken(TokenType.LPAREN, linhaInicio, colunaInicio);
+            case ')': return criarToken(TokenType.RPAREN, linhaInicio, colunaInicio);
+            case '{': return criarToken(TokenType.LBRACE, linhaInicio, colunaInicio);
+            case '}': return criarToken(TokenType.RBRACE, linhaInicio, colunaInicio);
+            case '[': return criarToken(TokenType.LBRACKET, linhaInicio, colunaInicio);
+            case ']': return criarToken(TokenType.RBRACKET, linhaInicio, colunaInicio);
+            case ';': return criarToken(TokenType.SEMICOLON, linhaInicio, colunaInicio);
+            case ',': return criarToken(TokenType.COMMA, linhaInicio, colunaInicio);
+            case '@': return criarToken(TokenType.AT, linhaInicio, colunaInicio);
+            default: return new Token(TokenType.ERROR, String.valueOf(c), linhaInicio, colunaInicio);
         }
     }
 
-    private void skipWhitespaceAndComments() {
-        boolean again;
+    private void ignorarEspacosComentarios() {
+        boolean continuar;
         do {
-            again = false;
-            while (!isAtEnd() && Character.isWhitespace(peek())) advance();
-            if (peek() == '/' && peekNext() == '/') {
-                while (!isAtEnd() && peek() != '\n') advance();
-                again = true;
-            } else if (peek() == '/' && peekNext() == '*') {
-                advance();
-                advance();
-                while (!isAtEnd() && !(peek() == '*' && peekNext() == '/')) advance();
-                if (!isAtEnd()) {
-                    advance();
-                    advance();
+            continuar = false;
+            while (!estaNoFim() && Character.isWhitespace(observar())) avancar();
+            if (observar() == '/' && observarProximo() == '/') {
+                while (!estaNoFim() && observar() != '\n') avancar();
+                continuar = true;
+            } else if (observar() == '/' && observarProximo() == '*') {
+                avancar();
+                avancar();
+                while (!estaNoFim() && !(observar() == '*' && observarProximo() == '/')) avancar();
+                if (!estaNoFim()) {
+                    avancar();
+                    avancar();
                 }
-                again = true;
+                continuar = true;
             }
-        } while (again);
+        } while (continuar);
     }
 
-    private Token identifier(char first, int startLine, int startCol) {
+    private Token identificador(char primeiro, int linhaInicio, int colunaInicio) {
         StringBuilder sb = new StringBuilder();
-        sb.append(first);
-        while (!isAtEnd() && Character.isJavaIdentifierPart(peek())) sb.append(advance());
-        String text = sb.toString();
-        TokenType type = KEYWORDS.getOrDefault(text, TokenType.IDENTIFIER);
-        return new Token(type, text, startLine, startCol);
+        sb.append(primeiro);
+        while (!estaNoFim() && Character.isJavaIdentifierPart(observar())) sb.append(avancar());
+        String texto = sb.toString();
+        TokenType tipo = PALAVRAS_CHAVE.getOrDefault(texto, TokenType.IDENTIFIER);
+        return new Token(tipo, texto, linhaInicio, colunaInicio);
     }
 
-    private Token number(char first, int startLine, int startCol) {
+    private Token numero(char primeiro, int linhaInicio, int colunaInicio) {
         StringBuilder sb = new StringBuilder();
-        sb.append(first);
+        sb.append(primeiro);
         boolean real = false;
-        if (first == '0' && (peek() == 'x' || peek() == 'X' || peek() == 'b' || peek() == 'B')) {
-            sb.append(advance());
-            while (isDigitLike(peek())) sb.append(advance());
+        if (primeiro == '0' && (observar() == 'x' || observar() == 'X' || observar() == 'b' || observar() == 'B')) {
+            sb.append(avancar());
+            while (pareceDigito(observar())) sb.append(avancar());
         } else {
-            while (isDigitLike(peek())) sb.append(advance());
-            if (peek() == '.' && Character.isDigit(peekNext())) {
+            while (pareceDigito(observar())) sb.append(avancar());
+            if (observar() == '.' && Character.isDigit(observarProximo())) {
                 real = true;
-                sb.append(advance());
-                while (isDigitLike(peek())) sb.append(advance());
+                sb.append(avancar());
+                while (pareceDigito(observar())) sb.append(avancar());
             }
-            if (peek() == 'e' || peek() == 'E') {
+            if (observar() == 'e' || observar() == 'E') {
                 real = true;
-                sb.append(advance());
-                if (peek() == '+' || peek() == '-') sb.append(advance());
-                while (isDigitLike(peek())) sb.append(advance());
+                sb.append(avancar());
+                if (observar() == '+' || observar() == '-') sb.append(avancar());
+                while (pareceDigito(observar())) sb.append(avancar());
             }
         }
-        if (peek() == 'l' || peek() == 'L') {
-            sb.append(advance());
-            return new Token(TokenType.LONG_LITERAL, sb.toString(), startLine, startCol);
+        if (observar() == 'l' || observar() == 'L') {
+            sb.append(avancar());
+            return new Token(TokenType.LONG_LITERAL, sb.toString(), linhaInicio, colunaInicio);
         }
-        if (peek() == 'f' || peek() == 'F') {
-            sb.append(advance());
-            return new Token(TokenType.FLOAT_LITERAL, sb.toString(), startLine, startCol);
+        if (observar() == 'f' || observar() == 'F') {
+            sb.append(avancar());
+            return new Token(TokenType.FLOAT_LITERAL, sb.toString(), linhaInicio, colunaInicio);
         }
-        if (peek() == 'd' || peek() == 'D') {
-            sb.append(advance());
-            return new Token(TokenType.DOUBLE_LITERAL, sb.toString(), startLine, startCol);
+        if (observar() == 'd' || observar() == 'D') {
+            sb.append(avancar());
+            return new Token(TokenType.DOUBLE_LITERAL, sb.toString(), linhaInicio, colunaInicio);
         }
-        return new Token(real ? TokenType.DOUBLE_LITERAL : TokenType.INT_LITERAL, sb.toString(), startLine, startCol);
+        return new Token(real ? TokenType.DOUBLE_LITERAL : TokenType.INT_LITERAL, sb.toString(), linhaInicio, colunaInicio);
     }
 
-    private Token string(int startLine, int startCol) {
+    private Token textoLiteral(int linhaInicio, int colunaInicio) {
         StringBuilder sb = new StringBuilder("\"");
-        while (!isAtEnd() && peek() != '"' && peek() != '\n') {
-            char c = advance();
+        while (!estaNoFim() && observar() != '"' && observar() != '\n') {
+            char c = avancar();
             sb.append(c);
-            if (c == '\\' && !isAtEnd()) sb.append(advance());
+            if (c == '\\' && !estaNoFim()) sb.append(avancar());
         }
-        if (match('"')) {
+        if (combinar('"')) {
             sb.append('"');
-            return new Token(TokenType.STRING_LITERAL, sb.toString(), startLine, startCol);
+            return new Token(TokenType.STRING_LITERAL, sb.toString(), linhaInicio, colunaInicio);
         }
-        return new Token(TokenType.ERROR, sb.toString(), startLine, startCol);
+        return new Token(TokenType.ERROR, sb.toString(), linhaInicio, colunaInicio);
     }
 
-    private Token textBlock(int startLine, int startCol) {
+    private Token blocoTexto(int linhaInicio, int colunaInicio) {
         StringBuilder sb = new StringBuilder("\"\"\"");
-        while (!isAtEnd()) {
-            char c = advance();
+        while (!estaNoFim()) {
+            char c = avancar();
             sb.append(c);
-            if (c == '"' && peek() == '"' && peekNext() == '"') {
-                sb.append(advance());
-                sb.append(advance());
-                return new Token(TokenType.TEXT_BLOCK, sb.toString(), startLine, startCol);
+            if (c == '"' && observar() == '"' && observarProximo() == '"') {
+                sb.append(avancar());
+                sb.append(avancar());
+                return new Token(TokenType.TEXT_BLOCK, sb.toString(), linhaInicio, colunaInicio);
             }
         }
-        return new Token(TokenType.ERROR, sb.toString(), startLine, startCol);
+        return new Token(TokenType.ERROR, sb.toString(), linhaInicio, colunaInicio);
     }
 
-    private Token character(int startLine, int startCol) {
+    private Token caractereLiteral(int linhaInicio, int colunaInicio) {
         StringBuilder sb = new StringBuilder("'");
-        while (!isAtEnd() && peek() != '\n') {
-            char c = advance();
+        while (!estaNoFim() && observar() != '\n') {
+            char c = avancar();
             sb.append(c);
-            if (c == '\\' && !isAtEnd()) sb.append(advance());
-            if (peek() == '\'') {
-                sb.append(advance());
-                return new Token(TokenType.CHAR_LITERAL, sb.toString(), startLine, startCol);
+            if (c == '\\' && !estaNoFim()) sb.append(avancar());
+            if (observar() == '\'') {
+                sb.append(avancar());
+                return new Token(TokenType.CHAR_LITERAL, sb.toString(), linhaInicio, colunaInicio);
             }
         }
-        return new Token(TokenType.ERROR, sb.toString(), startLine, startCol);
+        return new Token(TokenType.ERROR, sb.toString(), linhaInicio, colunaInicio);
     }
 
-    private Token token(TokenType type, int startLine, int startCol) {
-        return new Token(type, type.name(), startLine, startCol);
+    private Token criarToken(TokenType tipo, int linhaInicio, int colunaInicio) {
+        return new Token(tipo, tipo.name(), linhaInicio, colunaInicio);
     }
 
-    private boolean isDigitLike(char c) {
+    private boolean pareceDigito(char c) {
         return Character.isLetterOrDigit(c) || c == '_';
     }
 
-    private boolean isAtEnd() {
-        return pos >= source.length();
+    private boolean estaNoFim() {
+        return posicao >= fonte.length();
     }
 
-    private char peek() {
-        return isAtEnd() ? '\0' : source.charAt(pos);
+    private char observar() {
+        return estaNoFim() ? '\0' : fonte.charAt(posicao);
     }
 
-    private char peekNext() {
-        return pos + 1 >= source.length() ? '\0' : source.charAt(pos + 1);
+    private char observarProximo() {
+        return posicao + 1 >= fonte.length() ? '\0' : fonte.charAt(posicao + 1);
     }
 
-    private boolean match(char expected) {
-        if (peek() != expected) return false;
-        advance();
+    private boolean combinar(char esperado) {
+        if (observar() != esperado) return false;
+        avancar();
         return true;
     }
 
-    private char advance() {
-        char c = source.charAt(pos++);
+    private char avancar() {
+        char c = fonte.charAt(posicao++);
         if (c == '\n') {
-            line++;
-            column = 1;
+            linha++;
+            coluna = 1;
         } else {
-            column++;
+            coluna++;
         }
         return c;
     }

@@ -3,12 +3,12 @@ package parser;
 import compilador.AnalisadorLexico;
 import compilador.EntradaTabela;
 import parser.ast.ASTNode;
-import parser.lexer.LegacyLexerAdapter;
+import parser.lexer.AdaptadorLexerLegado;
 import parser.parser.Parser;
-import parser.parser.ParserError;
-import parser.semantic.SemanticAnalyzer;
-import parser.semantic.SemanticError;
-import parser.util.TablePrinter;
+import parser.parser.ErroParser;
+import parser.semantic.AnalisadorSemantico;
+import parser.semantic.ErroSemantico;
+import parser.util.ImpressoraTabela;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,42 +23,42 @@ public class Main {
             System.exit(1);
         }
 
-        String source = new String(Files.readAllBytes(Paths.get(args[0])), StandardCharsets.UTF_8);
-        AnalisadorLexico analisadorLexico = new AnalisadorLexico(source);
+        String fonte = new String(Files.readAllBytes(Paths.get(args[0])), StandardCharsets.UTF_8);
+        AnalisadorLexico analisadorLexico = new AnalisadorLexico(fonte);
         analisadorLexico.tokenizarTudo();
         List<EntradaTabela> tokens = analisadorLexico.getTabelaSimbolos();
 
-        Parser parser = new Parser(new LegacyLexerAdapter(tokens));
-        ASTNode ast = parser.parseProgram();
+        Parser parser = new Parser(new AdaptadorLexerLegado(tokens));
+        ASTNode ast = parser.analisarPrograma();
 
-        List<SemanticError> semanticErrors = new SemanticAnalyzer().analyze(ast);
+        List<ErroSemantico> errosSemanticos = new AnalisadorSemantico().analisar(ast);
 
-        if (!parser.getErrors().isEmpty()) {
+        if (!parser.obterErros().isEmpty()) {
             System.out.println();
             System.out.println("=== TABELA DE ERROS ===");
-            TablePrinter table = new TablePrinter("#", "MENSAGEM", "LINHA", "COLUNA");
+            ImpressoraTabela tabela = new ImpressoraTabela("#", "MENSAGEM", "LINHA", "COLUNA");
             int i = 1;
-            for (ParserError error : parser.getErrors()) {
-                table.addRow(i++, error.message, error.line, error.column);
+            for (ErroParser erro : parser.obterErros()) {
+                tabela.adicionarLinha(i++, erro.mensagem, erro.linha, erro.coluna);
             }
-            table.print();
+            tabela.imprimir();
         }
 
-        if (!semanticErrors.isEmpty()) {
+        if (!errosSemanticos.isEmpty()) {
             System.out.println();
             System.out.println("=== TABELA DE ERROS SEMÂNTICOS ===");
-            TablePrinter table = new TablePrinter("#", "CÓDIGO", "MENSAGEM", "LINHA", "COLUNA");
+            ImpressoraTabela tabela = new ImpressoraTabela("#", "CÓDIGO", "MENSAGEM", "LINHA", "COLUNA");
             int i = 1;
-            for (SemanticError error : semanticErrors) {
-                table.addRow(i++, error.code, error.message, error.line, error.column);
+            for (ErroSemantico erro : errosSemanticos) {
+                tabela.adicionarLinha(i++, erro.codigo, erro.mensagem, erro.linha, erro.coluna);
             }
-            table.print();
+            tabela.imprimir();
         }
 
-        if (parser.getErrors().isEmpty() && semanticErrors.isEmpty()) {
+        if (parser.obterErros().isEmpty() && errosSemanticos.isEmpty()) {
             System.out.println("Código executado sem nenhum erro");
         }
 
-        System.exit(parser.getErrors().isEmpty() && semanticErrors.isEmpty() ? 0 : 1);
+        System.exit(parser.obterErros().isEmpty() && errosSemanticos.isEmpty() ? 0 : 1);
     }
 }

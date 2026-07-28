@@ -4,25 +4,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Symbol {
-    public String name;
-    public SymbolKind kind;
-    public String typeName;
-    public String scopeName;
-    public int scopeLevel;
-    public boolean active = true;
-    public List<String> modifiers = new ArrayList<>();
-    public int paramCount;
-    public int line;
-    public int column;
-    public int memAddress;
-    public int bytesSize;
-    public String assignedValue;
+    public String nome;
+    public SymbolKind categoria;
+    public String tipo;
+    public String nomeEscopo;
+    public int nivelEscopo;
+    public boolean ativo = true;
+    public List<String> modificadores = new ArrayList<>();
+    public int quantidadeParametros;
+    public int linha;
+    public int coluna;
+    public int endereco;
+    public int tamanho;
+    public String valorAtribuido;
 
-    public Symbol(String name, SymbolKind kind, String typeName, int line, int column) {
-        this.name = name;
-        this.kind = kind;
-        this.typeName = typeName == null ? "-" : typeName;
-        this.line = line;
-        this.column = column;
+    public Symbol(String nome, SymbolKind categoria, String tipo, int linha, int coluna) {
+        this.nome = nome;
+        this.categoria = categoria;
+        this.tipo = tipo == null ? "-" : tipo;
+        this.linha = linha;
+        this.coluna = coluna;
     }
 }

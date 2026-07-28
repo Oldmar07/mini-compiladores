@@ -13,13 +13,13 @@ de símbolos, o lexer e o ponto de entrada `parser.Main`.
 ```text
 analisador-semantico-20231359/
 ├── src/main/java/parser/semantic/
-│   ├── SemanticAnalyzer.java  # Visitante e coordenação da análise
-│   ├── ScopeManager.java      # Gestão de escopos com ScopeTable existente
-│   ├── TypeChecker.java       # Inferência e compatibilidade de tipos
-│   ├── FunctionSignature.java # Assinatura de métodos e construtores
-│   └── SemanticError.java     # Diagnóstico semântico estruturado
+│   ├── AnalisadorSemantico.java  # Visitante e coordenação da análise
+│   ├── GestorEscopos.java        # Gestão de escopos com TabelaEscopos existente
+│   ├── VerificadorTipos.java     # Inferência e compatibilidade de tipos
+│   ├── AssinaturaFuncao.java     # Assinatura de métodos e construtores
+│   └── ErroSemantico.java        # Diagnóstico semântico estruturado
 └── tests/
-    └── SemanticErrors.java    # Exemplo que produz SEM001 a SEM012
+    └── SemanticErrors.java       # Exemplo que produz SEM001 a SEM012
 ```
 
 ## Validações implementadas
@@ -50,7 +50,6 @@ No diretório que contém as pastas `analisador-sintatico-2023139` e
 ```powershell
 $sources = Get-ChildItem -Recurse -Filter *.java `
   .\analisador-sintatico-2023139\src\main\java, `
-  .\analisador-sintatico-2023139\src\compilador, `
   .\analisador-semantico-20231359\src\main\java | ForEach-Object { $_.FullName }
 
 javac -encoding UTF-8 -d .\analisador-sintatico-2023139\out $sources
@@ -71,13 +70,13 @@ Para ver todos os diagnósticos semânticos disponíveis:
 java -cp .\analisador-sintatico-2023139\out parser.Main .\analisador-semantico-20231359\tests\SemanticErrors.java
 ```
 
-O programa apresenta a AST, a tabela de símbolos criada pelo parser e, se
+O programa apresenta a tabela de símbolos criada pelo parser e, se
 existirem problemas, a tabela `TABELA DE ERROS SEMÂNTICOS` com código,
 mensagem, linha e coluna. O processo termina com código `1` quando houver
 erros sintáticos ou semânticos; isto é esperado ao executar `SemanticErrors.java`.
 
 ## Integração
 
-`parser.Main` importa `parser.semantic.SemanticAnalyzer`, executa
-`analyze(ast)` depois do parsing e imprime a lista de `SemanticError` retornada.
+`parser.Main` importa `parser.semantic.AnalisadorSemantico`, executa
+`analisar(ast)` depois do parsing e imprime a lista de `ErroSemantico` retornada.
 O lexer, o parser e os nós da AST não são modificados pelo módulo semântico.
